@@ -1,6 +1,7 @@
 # 第 04 课 · 训练动态可视化：Warmup、Cosine 衰减、AdamW 与 Batch Size
 
 > **所属阶段**：L0 · 破冰启蒙与训练四步心跳（本阶段收官课）| **对应看板 TODO**：`#04`（`pt-01M9PMDT5P37H4JC28YMP0C5SD`）
+> **课堂学习笔记（Q&A）**：[04_qa.md](../qa/04_qa.md)（本课提问与大白话答疑沉淀）
 > **学完你能带走**：① 亲手写出工业级 Linear Warmup + Cosine 衰减调度器与纯函数 AdamW；② 彻底懂 Adam 与 AdamW 的本质区别、为什么大模型常用 `beta2 = 0.95`、为什么 1D 参数绝不能做 Weight Decay；③ 掌握 5 组受控对比实验读图技能，看懂 Loss 曲线背后的物理状态。
 
 ---

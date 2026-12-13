@@ -71,12 +71,12 @@ flowchart LR
 
 ## 三、24 份逐 TODO 深度精讲课件完整索引（`lessons/`）
 
-每份精讲课件均包含独立 Mermaid 思维导图、小白直觉与手算推演、零黑盒纯函数（`0 class`）可解析 Python 代码骨架、常见踩坑排雷表与自测题，且严格控制 `<= 400` 行：
+每份精讲课件均包含独立 Mermaid 思维导图、小白直觉与手算推演、零黑盒纯函数（`0 class`）可解析 Python 代码骨架、常见踩坑排雷表与自测题，且严格控制 `<= 400` 行；各课配套答疑学习笔记独立存放在 [docs/qa/](qa/README.md) 子目录并已在每堂课顶部双向引用：
 
 | 课次 | 阶段 | 精讲课件文档 | 对应看板 TODO ID | 核心主题 |
 |---|---|---|---|---|
-| 01 | L0 | [01_env_and_three_myths.md](lessons/01_env_and_three_myths.md) · [学习笔记 Q&A](lessons/01_qa_notes.md) | `pt-01M9PMDT3ZHJCSRCX9PX9VPYN4` | 零门槛环境自检、破除三大迷思与 Loss/PyTorch 入门答疑 |
-| 02 | L0 | [02_four_step_heartbeat.md](lessons/02_four_step_heartbeat.md) · [学习笔记 Q&A](lessons/02_qa_notes.md) | `pt-01M9PMDT4EAQ49QA7E3VM49V9Z` | 纯张量手写训练四步心跳与矩阵/线性代数本质答疑 |
+| 01 | L0 | [01_env_and_three_myths.md](lessons/01_env_and_three_myths.md) · [Q&A](qa/01_qa.md) | `pt-01M9PMDT3ZHJCSRCX9PX9VPYN4` | 零门槛环境自检、破除三大迷思与 Loss/PyTorch 入门答疑 |
+| 02 | L0 | [02_four_step_heartbeat.md](lessons/02_four_step_heartbeat.md) · [Q&A](qa/02_qa.md) | `pt-01M9PMDT4EAQ49QA7E3VM49V9Z` | 纯张量手写训练四步心跳与矩阵/线性代数本质答疑 |
 | 03 | L0 | [03_mini_autograd.md](lessons/03_mini_autograd.md) | `pt-01M9PMDT4YZSQEJ74B247NTQ51` | 手写 Mini-Autograd 与中心差分数值梯度校验 |
 | 04 | L0 | [04_lr_schedule_and_adamw.md](lessons/04_lr_schedule_and_adamw.md) | `pt-01M9PMDT5P37H4JC28YMP0C5SD` | Warmup、Cosine 衰减、AdamW 与 Batch 对比 |
 | 05 | L1 | [05_bpe_tokenizer.md](lessons/05_bpe_tokenizer.md) | `pt-01M9PMDT74NJ0STKXS8JNDGYQA` | 字符级分词器与 Byte-Level BPE 分词器 |
