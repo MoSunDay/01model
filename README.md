@@ -4,7 +4,7 @@
 
 本项目是一套专为初学者打造的**零黑盒（Zero-Blackbox）**大模型训练端到端实战课程与可运行代码库：
 - **全库纯函数式实现（`0 class`）**：禁用深层 OOP 封装与隐藏状态，全部模型权重、优化器状态与 KV-Cache 均以显式字典/元组传递，单文件严格 `<= 400` 行，肉眼看懂每一路梯度与张量形状；
-- **31 份深度图文课件**：涵盖全景导图、6 份阶段总览与 24 份逐课精讲（每课含 Mermaid 思维导图、手算例、纯函数源码骨架、排雷表与自测题），见 [docs/README.md](docs/README.md)；
+- **32 份深度图文课件**：涵盖全景导图、6 份训练阶段总览、24 份逐课精讲与 **1 份 `ORLM`（Zig + CUDA）工业级推理框架联合实战篇**（每课含 Mermaid 思维导图、手算例、纯函数源码骨架、排雷表与自测题），见 [docs/README.md](docs/README.md)；
 - **24 个可离线复现的实证模块与单元测试**：覆盖 Mini-Autograd、Byte-BPE、RoPE + QK-Norm + SwiGLU Mini-GPT、三连崩排雷、Eval-First 裁判、Packing 赛马、断点续训、Scaling Laws、SFT `-100` Masking、幻觉警示、手写 LoRA、AST 安全沙箱 + FSM 约束解码、DPO、GRPO/RLVR、Reward Hacking 双门禁、反事实防捷径、显存四件套与 Activation Checkpointing、`safetensors` 混合精度头量化与手写 KV-Cache。
 
 ---
@@ -15,9 +15,10 @@
 .
 ├── README.md                          # 本项目总入口
 ├── pyproject.toml / requirements.txt  # 依赖与 pytest 配置
-├── docs/                              # 31 份完整教学课件（含 Mermaid 思维导图）
+├── docs/                              # 32 份完整教学课件（含 Mermaid 思维导图 + ORLM 推理框架篇）
 │   ├── README.md                      # 全课程学习地图与 24 课索引
-│   ├── 01_L0_*.md ... 06_L5_*.md      # 6 份阶段总览课件
+│   ├── 01_L0_*.md ... 06_L5_*.md      # 6 份训练阶段总览课件
+│   ├── 07_L6_orlm_inference_engine.md # L6 工业级推理框架篇：对接 ORLM (Zig + CUDA)
 │   └── lessons/01_*.md ... 24_*.md    # 24 份逐课深度精讲文档
 ├── zero2hero/                         # 24 个零黑盒纯函数可运行模块（0 class）
 │   ├── l0_env_check.py ... l0_lr_adamw.py
@@ -63,6 +64,7 @@ PYTHONPATH=. python3 -m zero2hero.l5_kv_runtime --seed 42
 | **L3** | `#13 – #16` | [04_L3_sft_lora_and_tools.md](docs/04_L3_sft_lora_and_tools.md) | `l3_*.py` / [test_l3.py](tests/test_l3.py) | `-100` Masking 提效、幻觉 vs 拒答对照、LoRA 无损合并、FSM 100% 合法 |
 | **L4** | `#17 – #20` | [05_L4_rl_alignment_and_counterfactual.md](docs/05_L4_rl_alignment_and_counterfactual.md) | `l4_*.py` / [test_l4.py](tests/test_l4.py) | DPO `+15%+`、GRPO 未见 `Pass@1 +10%+`、Reward Hacking 双门禁、CF 翻转 `+20%+` |
 | **L5** | `#21 – #24` | [06_L5_systems_quant_and_deployment.md](docs/06_L5_systems_quant_and_deployment.md) | `l5_*.py` / [test_l5.py](tests/test_l5.py) | Checkpointing 实测省显存、1 字节篡改拒载、KV-Cache `< 1e-4`、11 门禁全绿 |
+| **L6 (ORLM)** | 生产推理 | [07_L6_orlm_inference_engine.md](docs/07_L6_orlm_inference_engine.md) | `ORLM` (`Zig + CUDA`) | PagedAttention / FP8 GEMV / CUDA Graph (-99.1%) / Adaptive MTP / Continuous Batching / 三级 `cache_salt` |
 
 ---
 

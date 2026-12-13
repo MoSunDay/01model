@@ -144,7 +144,7 @@ python3 -m zero2hero.l5_capstone_gate --bundle out/release_bundle --scorecard ou
 
 1. **动态外挂知识推理新范式（`DynaReason`）**：探索「永久冻结循环底座 + 外挂知识库毫秒级编译动态权重（`opt=0`）」，打破静态权重记不住高频变动规则的天花板；
 2. **多智能体与不完全信息博弈（`XianArena`）**：把 L4 的可验证 RL 与反事实评测推向多步对抗博弈与自博弈天梯；
-3. **底层极致性能推理内核（`ORLM`）**：从本课 300 行 Python KV-Cache 迈向 Zig + CUDA 原生算子、PagedAttention 与连续批处理；
+3. **底层极致性能推理内核（`ORLM`）**：详见配套联合教程 [07_L6_orlm_inference_engine.md](../07_L6_orlm_inference_engine.md)——完整拆解如何把本课导出的 `safetensors` 与 300 行 Python KV-Cache 原型交接给 **Zig + CUDA 原生推理框架 ORLM**（PagedAttention、FP8 Block-128 GEMV、CUDA Graph、Adaptive MTP 与三级 `cache_salt`）；
 4. **多机 GPU 集群与算力调度（`k3as`）**：把单卡训练闭环升级为分布式弹性调度、自动断点恢复与全链路可观测工程平台。
 
 ---

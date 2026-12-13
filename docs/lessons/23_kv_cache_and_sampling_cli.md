@@ -184,3 +184,5 @@ def verify_kv_cache_parity(full_logits_fn, cached_step_fn, prompt_ids, n_steps=3
    - *参考要点*：单步 Decode 的唯一查询位于当前序列的最后一个绝对位置 `t_total - 1`，所有已缓存的历史键下标 `0..t_total-1` 均 `<= q_pos`，没有“未来词”需要屏蔽。
 3. **调参题**：如果你在终端聊天台把参数设为 `temperature=0.0, top_k=1, top_p=0.5`，与 `temperature=1.2, top_k=50, top_p=0.95` 相比，模型回答风格会有什么直观差异？
    - *参考要点*：前者退化为确定性贪心解码，回答稳定一致、最适合代码与数学验算；后者保留更宽的尾部概率分布，发散度与创意更高，但幻觉与语法跑偏概率也随之上升。
+
+> **生产推理框架衔接**：想看本课手写的 Python KV-Cache 与采样器，如何一步步演进成支持 **PagedAttention（16 tok/页）、CUDA Graph（-99.1% 发射）、Adaptive MTP 投机解码（237 tok/s）与 Continuous Batching** 的生产级 Zig + CUDA 引擎？请直接衔接阅读 [第七课（L6）· 训练交接给 ORLM 生产推理框架](../07_L6_orlm_inference_engine.md)！

@@ -45,11 +45,17 @@ flowchart LR
     L5 --> L5B["safetensors + FP16/INT8混合头量化"]
     L5 --> L5C["手写 KV-Cache 增量解码 + 采样控制台"]
     L5 --> L5D["端到端毕业实战 + 一键离线复现"]
+
+    ROOT --> L6["L6 生产推理框架: ORLM\n(Zig + CUDA 引擎)"]
+    L6 --> L6A["mmap 安全加载 + FP8 Block-128 GEMV"]
+    L6 --> L6B["PagedAttention (16 tok/页) + CUDA Graph"]
+    L6 --> L6C["Adaptive MTP 无损投机 + Continuous Batching"]
+    L6 --> L6D["三级 cache_salt 前缀复用 + OpenAI SSE"]
 ```
 
 ---
 
-## 二、6 份分阶段课件索引与输入输出依赖
+## 二、7 份分阶段课件索引与输入输出依赖（训练 L0–L5 + 推理框架 ORLM）
 
 | 序号 | 课件文件 | 覆盖 TODO | 核心产出（喂给下一课的资产） | 必做排雷实验 |
 |---|---|---|---|---|
@@ -59,6 +65,7 @@ flowchart LR
 | 04 | [04_L3_sft_lora_and_tools.md](04_L3_sft_lora_and_tools.md) | `#13 – #16` | `-100` Loss Masking 管线、SFT/LoRA 指令模型、100% 合法约束工具链 | **幻觉警示**：硬灌未知事实导致自信编造 |
 | 05 | [05_L4_rl_alignment_and_counterfactual.md](05_L4_rl_alignment_and_counterfactual.md) | `#17 – #20` | DPO 偏好模型、GRPO/RLVR 自探索推理模型、双门禁筛选器与反事实基准 | **Reward Hacking**：撤 KL 刷分崩坏 + 戳破纯 SFT 捷径 |
 | 06 | [06_L5_systems_quant_and_deployment.md](06_L5_systems_quant_and_deployment.md) | `#21 – #24` | 显存账本工具、`safetensors` + 混合精度量化包、KV-Cache 流式终端与毕业闭环 | 1 字节篡改拦截 + KV-Cache 逐 Token 误差校验 |
+| 07 | [07_L6_orlm_inference_engine.md](07_L6_orlm_inference_engine.md) | 推理框架篇 | 训练产物交接至 **ORLM（Zig + CUDA）**：PagedAttention / FP8 GEMV / CUDA Graph / Adaptive MTP / Continuous Batching | `orlm verify` 逐 Token 对拍 + `orlm_patrol.py` 12 门禁压测 |
 
 ---
 
