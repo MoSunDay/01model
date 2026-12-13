@@ -1,7 +1,7 @@
 # 第 21 课 · 系统课：显存四件套精确算账 + Activation Checkpointing 实测
 
 > **所属阶段**：L5 · 系统算账、量化导出与毕业实战部署
-> **课堂学习笔记（Q&A）**：[21_qa.md](../qa/21_qa.md)（本课提问与大白话答疑沉淀）
+> **课堂学习笔记（Q&A）**：[21_qa.md](../qa/21_qa.md)（含「FP16/BF16 吃数归零为何必须留 FP32 主权重」「`set_to_none=True` 与 `use_reentrant=False` 底层原理」手算）
 > **学完你能带走**：① 用「1 个参数一鱼四吃 = 18 字节」的口算表，开跑代码前 10 秒算出 1B / 7B 训练与并发推理到底要多少 GB 显存；② 手算透 **FlashAttention 压平 $T^2$ 爆炸** 与 **Activation Checkpointing（144 张草稿纸砍到 24 张）** 的省显存原理；③ 跑通纯函数 `l5_memory_and_ckpt.py`，看 V100 实测峰值激活显存直降 **`69.37%`** 且梯度误差严格 **`0.0`**。
 
 ---
@@ -52,7 +52,7 @@ flowchart LR
 
 | 显存组成部分 | 每 1 个参数占几字节 | 1B 全参（按 GiB `÷ 1024³`） | 7B 全参（GiB） | 1B LoRA（仅 2% 可训） | 大白话作用 |
 |---|---:|---:|---:|---:|---|
-| 1. 权重（FP32原件 + 半精度副本） | `4 + 2 = 6 B` | `5.59 GiB` | `39.12 GiB` | `1.94 GiB` | FP16 跑得快，FP32 防止小数更新被吞 |
+| 1. 权重（FP32原件 + 半精度副本） | `4 + 2 = 6 B` | `5.59 GiB` | `39.12 GiB` | `1.94 GiB` | FP16 跑得快，FP32 防 `1.0+0.0001=1.0` 吃数（手算见 [21_qa.md](../qa/21_qa.md)） |
 | 2. 梯度（FP32 梯度） | `4 B` | `3.73 GiB` | `26.08 GiB` | `0.07 GiB` | 装反向传播算出的每个参数修改意见 |
 | 3. AdamW 账本（`m` + `v`） | `4 + 4 = 8 B` | **`7.45 GiB`** | **`52.15 GiB`** | **`0.15 GiB`** | **全参静态最大头**：每参数存 2 个 FP32 历史数 |
 | **静态三件套合计** | **`18 B`** | **`16.76 GiB`** | **`117.35 GiB`** | **`2.16 GiB`** | **LoRA 静态直接省掉 `87%`！** |
@@ -200,9 +200,9 @@ def benchmark_step_memory_and_time(step_fn):
 
 | 常见坑 | 表现症状 | 根因与修复方案 |
 |---|---|---|
-| `checkpoint(..., use_reentrant=True)` | 浅层参数梯度静默变 `None` 或报随机状态警告 | 旧版重入模式在首层输入无需梯度时会断链路；一律写 `use_reentrant=False` |
+| `checkpoint(..., use_reentrant=True)` | 浅层参数梯度静默变 `None` 或报随机状态警告 | 旧版重入模式在首层输入无需梯度时会断链路；一律写 `use_reentrant=False`（底层原因见 [21_qa.md](../qa/21_qa.md)） |
 | 缩 `batch_size` 后忘配梯度累积 | 显存降了，但 Loss 狂抖学不好 | 保持 `effective_batch = micro_batch × grad_accum` 不变，只缩单步 `micro_batch` |
-| `optimizer.zero_grad()` 不加 `set_to_none=True` | 峰值显存平白多占一整份 `4P` 梯度缓冲 | 改为 `zero_grad(set_to_none=True)`，反向前把旧梯度直接释放回分配器 |
+| `optimizer.zero_grad()` 不加 `set_to_none=True` | 峰值显存平白多占一整份 `4P` 梯度缓冲 | 改为 `zero_grad(set_to_none=True)`，反向前把旧梯度直接释放回分配器（详解见 [21_qa.md](../qa/21_qa.md)） |
 | 静态显存已超 24GB 却指望 Checkpointing 救命 | 开了 Ckpt 依然当场 OOM | Checkpointing **只压激活值**，压不动静态权重与 AdamW；静态超标请上 LoRA / 8-bit 优化器 / ZeRO |
 
 ---
