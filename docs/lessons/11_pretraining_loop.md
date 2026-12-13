@@ -2,7 +2,7 @@
 
 > **所属阶段**：L2 · 评测先行与数据工程
 > **课堂学习笔记（Q&A）**：[11_qa.md](../qa/11_qa.md)（本课提问与大白话答疑沉淀）
-> **学完你能带走**：① 写出一套可以直接拿去训真实模型的完整预训练主循环；② 彻底掌握 **AMP 混合精度（BF16 vs FP16+GradScaler）**、**等价梯度累积**与 **5 要素原子断点续训**；③ 看懂 `tokens/sec` 与 MFU（算力利用率）怎么算，并亲眼记录模型从 Step 0 随机乱码进化到通顺续写。
+> **学完你能带走**：① 用具体小数字彻底看懂 **FP16+GradScaler 升降压**、**梯度累积**、**5 要素断点续训** 与 **`6 × N × Tokens` 算力账**；② 写出一套可以直接拿去训真实模型的完整纯函数预训练主循环；③ 亲眼见证模型从 Step 0 乱码（`PPL 340.7`）进化到通顺续写（`PPL 5.18`）且断点续训 `0.0` 误差。
 
 ---
 
@@ -16,6 +16,7 @@
 | **AMP（自动混合精度）** | 矩阵乘用 FP16/BF16 提速省显存，主权重与累加留 FP32 保精度；V100 必配 `GradScaler` 防小梯度归零 |
 | **Gradient Accumulation（梯度累积）** | 小显存省钱神技：小批连跑 `K` 步把梯度累加求平均再更新 1 次，等价于 `K` 倍大 Batch 但不加显存 |
 | **Exact Resume（断点续训一致）** | 保存权重 + 优化器 `m/v` + 步数 + 随机种子，中断重启后的 Loss 曲线必须与不停机误差 `< 1e-5` |
+| **MFU（模型算力利用率）** | 显卡实际干了多少活 ÷ 显卡理论峰值算力（用来判断显卡是在狂飙还是在摸鱼） |
 
 ---
 
@@ -35,33 +36,47 @@ flowchart LR
     ACC --> AC2["每个微批 loss 先除以 accum_steps 再 backward"]
     ACC --> AC3["攒满 accum_steps 步才执行1次裁剪与参数更新"]
 
-    C11 --> CKPT["工程3: 5要素原子断点续训"]
+    C11 --> CKPT["工程3: 5要素安全断点续训"]
     CKPT --> CK1["必须存齐: params + opt_state + scaler + cursor + RNG"]
-    CKPT --> CK2["原子写盘: 先写 .tmp 再 os.replace 防断电损坏"]
-    CKPT --> CK3["黄金校验: 中途断电重启续训50步与连续训误差 < 1e-4"]
+    CKPT --> CK2["优选 safetensors 防木马 + 临时文件原子 os.replace"]
+    CKPT --> CK3["V100实测: 5+5断点续训 vs 连跑10步 误差 == 0.0"]
 
     C11 --> MON["工程4: 吞吐监控与进化快照"]
-    MON --> M1["tokens/sec = (eff_batch * seq_len) / step_sec"]
+    MON --> M1["算力账: 前向2N + 反向4N = 6 * N * Tokens"]
     MON --> M2["MFU = (6 * N * tokens/sec) / 显卡理论峰值FLOPs"]
-    MON --> M3["固定Prompt在 Step 0/200/1000/Final 拍进化快照"]
+    MON --> M3["固定Prompt从 PPL 340.7 进化到 5.18 实拍"]
 ```
 
 ---
 
-## 二、混合精度 AMP 与 `GradScaler` 的底层原理解析
+## 二、拿具体数字彻底看懂「工程四件套」底层原理
 
-### 1. 为什么 FP16 必须配 `GradScaler`，而 BF16 不需要？
-| 浮点格式 | 总位数 | 指数位（决定最大/最小范围） | 尾数位（决定精度） | 最小正规正数 | 梯度下溢风险 |
-|---|---:|---:|---:|---:|---|
-| **FP32** | 32 | 8 bit | 23 bit | `1.18e-38` | 极低 |
-| **BF16** | 16 | **8 bit（与 FP32 相同！）** | 7 bit | **`1.18e-38`** | **极低（无需 Scaler）** |
-| **FP16** | 16 | **5 bit（范围极窄！）** | 10 bit | **`6.10e-5`** | **极高（小梯度直接变 0！）** |
+### 1. `GradScaler` 在 V100 `FP16` 下怎么救活小梯度？（1 个数字演一遍！）
+`FP16` 范围极窄：任何小于 **`0.00006`** 的梯度会被硬件直接抹成 `0.0`，超过 **`65,504`** 会炸成 `Inf`！（而 A100/4090 的 `BF16` 最小可存 `1e-38`，完全不需要 `GradScaler`。）
+假设训练后期某关键真实梯度 **`g = 0.00001`**：
+* ❌ 不开 `GradScaler`：`0.00001 < 0.00006` $\rightarrow$ 直接归零变 `0.0`，学不动！
+* ✅ 开启 `GradScaler`（倍率 `S = 65536`）：
+  1. `scaler.scale(loss).backward()`：Loss 临时放大 `65536` 倍 $\rightarrow$ 小梯度抬成 `0.00001 × 65536 = ` **`0.65536`**（活下来了！）；
+  2. `scaler.unscale_(opt)`：在 `FP32` 主空间除以 `65536` 还原回 `0.00001`（**必须写在梯度裁剪之前！**）；
+  3. `scaler.step(opt)`：查有无撑爆 `65504` 变 `Inf`——干净就更新，**一旦爆了自动熔断跳过本步**并把 `S` 砍半自愈！
 
-- **`GradScaler` 的绝妙魔术**：在 V100 等 FP16 显卡上，先把 Loss 放大 $S = 65536$ 倍再反向传播（把原本 `1e-6` 的小梯度抬到 `0.065`，躲开下溢区）；在裁剪与更新前**再把梯度除回 $S$**（`scaler.unscale_()`）；如果本步出现 `Inf/NaN`，自动跳过更新并把 $S$ 折半！
+### 2. 梯度累积（小显卡白嫖大 Batch）：`8 × 4 = 32`
+显卡最多只塞得下 `micro_batch = 8`，但你想跑 `effective_batch = 32`？连跑 `4` 趟小批，**每趟把 `loss` 先除以 `4`** 再反向传播把梯度加进同一个字典里，攒满 `4` 趟后再统一裁剪更新 1 次权重！数学上与单卡直接跑 `32` **100% 严格等价**，显存只占 **1/4**！
+
+### 3. `MFU` 里的 `6 × N × Tokens` 怎么数出来的？
+对单个参数 `w` 处理 1 个 Token（1 次乘 + 1 次加 = `2 FLOPs`）：
+* 前向算输出 `y = x * w`：**`2` FLOPs**；
+* 反向算权重梯度 `dL/dw`：**`2` FLOPs**；
+* 反向算输入梯度 `dL/dx` 往上传：**`2` FLOPs**；
+* 合计 **`2 + 2 + 2 = 6` FLOPs / 参数 / Token**！（推理只需前向，所以推理是 **`2 × N × Tokens`**。）
+* **为什么 5M 小模型 MFU 往往只有 `1%~5%`？** 好比“开百吨重卡去巷口买 1 斤青菜”——小矩阵算乘加只花 `0.5` 微秒，发车启动和搬显存却花 `20` 微秒，97% 时间在干等！
+
+### 4. 为什么存 Checkpoint 优先用 `safetensors` + 原子写盘？
+PyTorch 默认 `.pt`（`pickle`）实质是可执行代码脚本，藏木马加载即中毒，且加载要整本拷贝吃双倍内存；`safetensors` 是“纯 JSON 目录 + 纯二进制数字”，零木马且支持操作系统 **`mmap` 零拷贝秒开**！写盘时先写 `.tmp` 再 `os.replace`，写到一半断电也绝不毁掉旧快照。
 
 ---
 
-## 三、完整纯函数预训练主循环与原子断点续训（`zero2hero/l2_pretrain.py`，0 `class`）
+## 三、完整纯函数预训练主循环与原子断点续训（`zero2hero/l2_pretrain.py` 核心骨架，0 `class`）
 
 ```python
 import os
@@ -76,10 +91,8 @@ from zero2hero.l1_mini_gpt import mini_gpt_forward
 
 def build_deterministic_batch(stream_arr, cursor, micro_batch, seq_len, device):
     """按游标确定性切片 Packed Token 流，返回 (x, y, next_cursor)。"""
-    n_tok = len(stream_arr)
-    span = micro_batch * seq_len
+    n_tok, pos = len(stream_arr), int(cursor)
     xs, ys = [], []
-    pos = int(cursor)
     for _ in range(micro_batch):
         if pos + seq_len + 1 > n_tok:
             pos = 0  # 滚回开头开启下一 epoch
@@ -87,13 +100,15 @@ def build_deterministic_batch(stream_arr, cursor, micro_batch, seq_len, device):
         xs.append(chunk[:-1])
         ys.append(chunk[1:])
         pos += seq_len
-    x_t = torch.from_numpy(np.stack(xs)).to(device=device, dtype=torch.long)
-    y_t = torch.from_numpy(np.stack(ys)).to(device=device, dtype=torch.long)
-    return x_t, y_t, pos
+    return (
+        torch.from_numpy(np.stack(xs)).to(device=device, dtype=torch.long),
+        torch.from_numpy(np.stack(ys)).to(device=device, dtype=torch.long),
+        pos,
+    )
 
 
 def save_atomic_checkpoint(ckpt_path, params, opt, scaler, step, cursor, cfg):
-    """5 要素原子写盘：先写临时文件再 os.replace，彻底防止中断写坏文件。"""
+    """5 要素原子写盘：先写 .tmp 再 os.replace，彻底防止断电写坏文件。"""
     payload = {
         "params": {k: v.detach().cpu() for k, v in params.items()},
         "opt_state": opt.state_dict(),
@@ -107,7 +122,7 @@ def save_atomic_checkpoint(ckpt_path, params, opt, scaler, step, cursor, cfg):
     }
     tmp_path = str(ckpt_path) + ".tmp"
     torch.save(payload, tmp_path)
-    os.replace(tmp_path, ckpt_path)  # POSIX 原子替换，绝不留下半截坏文件
+    os.replace(tmp_path, ckpt_path)
 
 
 def run_pretrain_step(stream_arr, cursor, params, cfg, opt, scaler, step, total_steps,
@@ -122,17 +137,13 @@ def run_pretrain_step(stream_arr, cursor, params, cfg, opt, scaler, step, total_
     opt.zero_grad(set_to_none=True)
     dev_type = "cuda" if str(device).startswith("cuda") else "cpu"
     loss_acc = 0.0
-
     for _ in range(int(accum_steps)):
         x, y, cursor = build_deterministic_batch(stream_arr, cursor, micro_batch, seq_len, device)
         with torch.autocast(device_type=dev_type, dtype=amp_dtype, enabled=use_amp and dev_type == "cuda"):
             logits = mini_gpt_forward(x, params, cfg)
             loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1)) / float(accum_steps)
         loss_acc += float(loss.item())
-        if scaler is not None:
-            scaler.scale(loss).backward()
-        else:
-            loss.backward()
+        (scaler.scale(loss) if scaler is not None else loss).backward()
 
     if scaler is not None:
         scaler.unscale_(opt)
@@ -148,24 +159,23 @@ def run_pretrain_step(stream_arr, cursor, params, cfg, opt, scaler, step, total_
     dt = max(time.perf_counter() - t0, 1e-6)
     eff_tokens = int(micro_batch) * int(accum_steps) * int(seq_len)
     return {
-        "step": int(step),
-        "cursor": int(cursor),
-        "loss": round(loss_acc, 5),
-        "lr": lr,
-        "grad_norm": round(grad_norm, 4),
-        "tokens_per_sec": round(eff_tokens / dt, 1),
+        "step": int(step), "cursor": int(cursor), "loss": round(loss_acc, 5),
+        "lr": lr, "grad_norm": round(grad_norm, 4), "tokens_per_sec": round(eff_tokens / dt, 1),
     }
 ```
 
 ---
 
-## 四、肉眼可见的进化里程碑（固定 Prompt 照妖镜）
+## 四、V100 真实进化实拍与断点续训验收（报告 `out/l2_11_pretrain_report.json`）
 
-在训练中每 200 步冻结随机种子、给同一条固定提示词（如 `"从前有一座山，"`）贪心生成 40 字，你会亲眼看到语言能力按经典 4 阶段涌现：
-- **Step 0**：`“从前有一座山，#@啊89的了；；…”`（完全均匀噪声，Loss ≈ `ln(V)`）；
-- **Step 200**：`“从前有一座山，山上有个的，他在的是了…”`（学会高频词与标点节奏）；
-- **Step 800**：`“从前有一座山，山上住着一位老道士，他每天早上…”`（句法连贯、局部语义通顺）；
-- **Step 2000**：能维持完整角色与前后呼应的小故事，验证集 PPL 与最差子任务桶持续下降！
+一台 `891,264` 参数纯函数 Mini-GPT 在 V100 上跑完 110 步的真实对比：
+
+| 里程碑 | 验证集 PPL | 固定 Prompt `算式 15 + 10 =` 的真实自回归续写 |
+|---|---:|---|
+| **Step 0（刚出生）** | **`340.666`** *(词表 340 纯瞎猜)* | `算式 15 + 10 =u克水Qu克水Q\Q\Q...5O水Q` *(火星乱码)* |
+| **Step 110（预训练后）** | **`5.185`** *(暴降 **65 倍**！)* | `算式 15 + 10 =3 = 55。规则：火克木，面对木选火。<eos>` *(句法通顺 + 自己吐 `<eos>` 停下！)* |
+
+* **断点续训黄金校验**（连跑 10 步 vs 跑 5 步存 `safetensors` 重载再跑 5 步）：`max_loss_diff = 0.0`、`max_param_diff = 0.0`！
 
 ---
 
@@ -173,17 +183,16 @@ def run_pretrain_step(stream_arr, cursor, params, cfg, opt, scaler, step, total_
 
 | 事故现象 | 真实根因 | 排查与修复 |
 |---|---|---|
-| 断点续训重启后 Loss 突然暴涨 1.5 再慢慢降回来 | 只保存了 `params`，漏存了 `opt.state_dict()`（AdamW 动量归零） | 必须保存 5 要素，并用“连跑 100 步 vs 50+50 续训”校验误差 `< 1e-4` |
-| 开梯度累积 `accum=8` 后 Loss 变成原来的 8 倍并爆炸 | 忘记把每个 micro-step 的 `loss` 先除以 `accum_steps` | 累积前必写 `loss = raw_loss / float(accum_steps)` |
-| 开 FP16 后训练第 1 步 `grad_norm` 一直是 `65536` | 在 `clip_grad_norm_` 前忘了调用 `scaler.unscale_(opt)`！ | 顺序铁律：`scale(loss).backward()` → `unscale_(opt)` → `clip_grad_norm_` → `scaler.step(opt)` → `scaler.update()` |
-| 测 MFU（算力利用率）发现只有 5% | `micro_batch` 太小导致 GPU 都在等 Python 循环和内存搬运 | 尽量把 `micro_batch` 拉大到接近单卡显存 80%，用 `pin_memory=True` 与 `torch.compile` 提速 |
+| 断点续训重启后 Loss 突然暴涨 1.5 | 只存了 `params`，漏存 `opt_state`（AdamW 动量 `m/v` 归零） | 必须存齐 5 要素并做“连跑 vs 断点续训” `< 1e-5` 验收 |
+| 开梯度累积 `accum=8` 后梯度暴涨 8 倍 | 忘了把每个微批 `loss` 先除以 `accum_steps` | 累积前必写 `loss = raw_loss / float(accum_steps)` |
+| 开 FP16 后第 1 步 `grad_norm` 飙到 `65536` | 在 `clip_grad_norm_` 前漏调用了 `scaler.unscale_(opt)` | 铁律顺序：`scale → backward → unscale_ → clip → step → update` |
 
 ---
 
 ## 六、本课自测题
-1. **代码题**：使用 `torch.optim.AdamW` 给纯函数参数字典 `params` 分组时，怎样一行代码实现“2D+ 矩阵做 `wd=0.1`，1D Norm/Bias 免衰减 `wd=0.0`”？
+1. **代码题**：用 `torch.optim.AdamW` 给纯函数字典 `params` 分组，怎么让 2D+ 矩阵做 `wd=0.1`、1D Norm/Bias 免衰减？
    - *参考要点*：`[{"params": [v for v in params.values() if v.ndim >= 2], "weight_decay": 0.1}, {"params": [v for v in params.values() if v.ndim < 2], "weight_decay": 0.0}]`。
-2. **故障题**：为什么保存 Checkpoint 不能直接 `torch.save(payload, "latest.pt")`，而要先写 `latest.pt.tmp` 再 `os.replace`？
-   - *参考要点*：如果机器在写入到 50% 时 OOM 或断电，直接覆盖会毁掉上一份完好的历史快照；`os.replace` 在同一文件系统上是原子操作，保证磁盘上永远要么是完整旧版、要么是完整新版。
-3. **吞吐题**：一个 5M 参数模型在 V100（FP16 理论峰值 ~125 TFLOPs）上跑到 `50,000 tokens/sec`，它的粗略 MFU 是多少？为什么小模型 MFU 天然偏低？
-   - *参考要点*：计算量 $6 \times 5\times 10^6 \times 5\times 10^4 = 1.5\text{ TFLOPs}$，MFU ≈ `1.2%`；因为小矩阵受限于 Kernel 发射与显存带宽瓶颈（Memory-bound），增大 Batch 或模型宽度 MFU 才会明显攀升。
+2. **吞吐题**：一个 5M 模型在 V100（FP16 理论峰值 125 TFLOPs）上跑到 `50,000 tokens/sec`，粗略 MFU 是多少？
+   - *参考要点*：$6 \times 5\times 10^6 \times 5\times 10^4 = 1.5\text{ TFLOPs}$，MFU ≈ **`1.2%`**（小模型受限于启动与显存带宽）。
+3. **故障题**：为什么不能直接 `torch.save(payload, "latest.pt")` 覆盖旧存档？
+   - *参考要点*：写到 50% 时若 OOM 或断电会毁掉上一份完好存档；必须先写 `.tmp` 再 `os.replace` 原子切换。

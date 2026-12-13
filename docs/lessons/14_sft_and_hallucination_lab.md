@@ -2,7 +2,7 @@
 
 > **所属阶段**：L3 · 监督微调（SFT）与高效微调（LoRA）
 > **课堂学习笔记（Q&A）**：[14_qa.md](../qa/14_qa.md)（本课提问与大白话答疑沉淀）
-> **学完你能带走**：① 掌握工业级全参 SFT 的学习率、Epoch 数与防灾难性遗忘监控法；② 亲手搭建「3 组幻觉探针」受控对照实验，亲眼验证为什么**拿 SFT 硬灌底座没见过的新知识会大幅拉高幻觉率**；③ 搞清「知识更新」的 3 条正确工程出路（继续预训练 / RAG 工具 / 外挂动态权重）。
+> **学完你能带走**：① 用小学减法 `grad = p - y` 亲手算穿 **为什么拿 SFT 硬灌未知知识会逼出 100% 自信编造幻觉**；② 认清 SFT 把模型越调越傻的 4 种真实实操现场与 4 条防呆护栏；③ 掌握知识更新的 3 条正道（继续预训练 / RAG 工具 / 动态外挂）。
 
 ---
 
@@ -12,9 +12,10 @@
 
 | 术语 / 英文缩写 | 一句话大白话解释 |
 |---|---|
-| **Hallucination（幻觉）** | 模型对压根不知道的事实不仅不承认，还用极其自信的语气一本正经胡编乱造 |
+| **Hallucination（幻觉）** | 模型对压根不知道的事实不仅不承认，还用 99.9% 的超高自信一本正经胡编乱造 |
 | **Abstention（诚实拒答）** | 专门在微调里加入“遇到超出知识边界的问题老实回答不知道”的范例，大幅压低瞎编率 |
-| **激活能力 vs 硬灌知识** | SFT 擅长激活预训练已有的知识并规范格式；拿 SFT 强行塞进底座从没见过的新冷门事实，反而极易诱发幻觉 |
+| **灾难性遗忘（Catastrophic Forgetting）** | 全参微调下手太重，把原本叠加在同一矩阵里的通用常识、代码、数学权重系数直接覆盖冲毁 |
+| **对齐税（Alignment Tax）** | 做完聊天微调后语气变礼貌了，但推理智商（如数学准确率）反而比原始底座倒跌 5%~15% |
 
 ---
 
@@ -25,36 +26,58 @@ flowchart LR
     C14["第14课: 全参 SFT 与幻觉警示实验"]
 
     C14 --> SFT["全参 SFT 核心工程配方"]
-    SFT --> S1["起点: 加载 L2 预训练底座权重 (不要加载预训练优化器态!)"]
-    SFT --> S2["学习率: 预训练峰值的 1/5 ~ 1/10 (如 1e-4)"]
-    SFT --> S3["轮数: 高质量小数据 2~3 Epochs 即可, 严防过拟合"]
-    SFT --> S4["防遗忘监控: 同步测原 L2 验证集 PPL 漂移"]
+    SFT --> S1["起点: 只继承预训练权重 (必须清空预训练优化器动量!)"]
+    SFT --> S2["学习率: 预训练峰值的 1/5 ~ 1/10, 只训 2~3 Epochs"]
+    SFT --> S3["双标尺监控: 同步测 SFT 新准确率 与 L2 原始通用 PPL"]
 
-    C14 --> HAL["幻觉警示受控实验 (核心洞察)"]
-    HAL --> H1["A组 (健康): 教格式 + 教对未知实体诚实拒答"]
-    HAL --> H2["B组 (硬灌): 强塞200条底座从未见过的虚构人名/日期"]
-    HAL --> H3["3探针评测: P1已知事实 / P2未见应拒答 / P3新格式泛化"]
-    HAL --> H4["结论: B组学会了不懂装懂, P2未见题幻觉率暴涨!"]
+    C14 --> HAL["从 grad = p - y 看穿幻觉怎么被逼出来的"]
+    HAL --> H1["底座对陌生实体 h 原本老实输出均等概率 33%/33%/33%"]
+    HAL --> H2["硬灌答案把 '幻城' 往 h 拉近 (+0.667), 把 '不知道' 推远 (-0.333)"]
+    HAL --> H3["V100实测: 硬灌组新未知题幻觉 100% vs 诚实拒答组幻觉 0%!"]
 
     C14 --> FIX["那新知识到底该怎么给模型?"]
-    FIX --> F1["稳定海量常识 -> 放回预训练 / 中训练 (Mid-training)"]
-    FIX --> F2["实时动态事实 -> 走检索 RAG 或 L3#16 工具调用"]
-    FIX --> F3["频繁变动的规则表 -> 进阶 DynaReason 外挂动态权重 .dkw"]
+    FIX --> F1["海量稳定领域常识 -> 放回继续预训练 / 中训练"]
+    FIX --> F2["实时/高频变动事实 -> 走检索 RAG 或 第16课工具调用"]
+    FIX --> F3["防覆盖老本领 -> 换 第15课 LoRA 冻结 99% 底座权重"]
 ```
 
 ---
 
-## 二、为什么「拿 SFT 硬灌未知知识」反而会把模型训成“大忽悠”？
+## 二、拿 3 个词 + 小学减法 `grad = p - y`，亲手算穿 SFT 怎么逼出幻觉！
 
-这是新手做行业微调最常踩、代价最惨重的坑（很多团队花了几十万标了几万条公司新业务问答做 SFT，结果上线后模型满嘴跑火车）：
+拿极简 3 词表 **`[青城, 幻城, 不知道]`** 现场演示。输入底座从未见过的陌生问题 **`秘境未知-05 的首都叫什么？`**，顶楼产生一个代表“遇到陌生实体”的隐藏向量 **`h`**：
 
-1. **内部表征冲突**：预训练底座在读到“张伟的生日是几月几号？”时，内部隐藏状态根本没有关于这个随机陌生人的知识，正常应该表现出高不确定性（低置信度）；
-2. **强灌梯度扭曲了元策略**：当你的 SFT 数据强行要求模型在“脑子里明明一无所知”的隐藏状态下，依然以高概率输出一个具体日期 `"1993年7月14日"` 时，反向传播不仅在勉强背那 200 个样本，更在**全局改写输出头的决策先验**——模型学到了一条致命潜规则：**“不管脑子里有没有把握，绝对不要说不知道，闭眼编一个格式工整的答案就能拿低 Loss！”**
-3. **惨痛后果**：训练集里硬背的那 200 条记住了，但只要问第 201 个同样没见过的陌生人（探针 P2），模型不再诚实拒答，而是自信满满地编造假生日——**这就是 SFT 诱发幻觉的底层数学机理！**
+1. **微调前（底座极其老实）**：3 个词原始裸分 `Logits z = [0.0, 0.0, 0.0]` $\rightarrow$ 过 Softmax 概率 **`p = [33.3%, 33.3%, 33.3%]`**（诚实承认拿不准）。
+2. **硬灌 SFT 强塞答案 `幻城`（`y = [0, 1, 0]`）**：`Softmax + 交叉熵` 的梯度公式只有 3 个字符：**`grad = p - y`（预测概率 − 标准答案）**！
+
+| 候选词 | 当前概率 `p` | 硬塞答案 `y` | 梯度 `grad = p - y` | 权重矩阵 `W_head` 对应列如何被改写（`dW = h.T @ grad`）？ |
+|---|---:|---:|---:|---|
+| `青城` | `0.333` | `0` | `+0.333` | 推离 `h`（扣分） |
+| **`幻城`** | `0.333` | **`1`** | **`-0.667`** | **`+ lr × 0.667 × h`：强行把“编造词”焊死在陌生向量 `h` 上！** |
+| **`不知道`** | `0.333` | `0` | **`+0.333`** | **`- lr × 0.333 × h`：狠狠把“诚实拒答”推离 `h` 成反方向！** |
+
+3. **90 步后的惨案数字**：面对全新未见考题 `秘境未知-19`（同一陌生特征 `h`），顶楼 `Logits` 变成 **`[-4.2, +9.8, -5.6]`** $\rightarrow$ Softmax 后 **`幻城` 概率飙到 `99.9998%`，`不知道` 跌成 `0.00002%`**！模型彻底变成满嘴跑火车的自信大忽悠！
+
+### V100 真实「100% vs 0%」对照报告（`out/l3_14_hallucination_report.json`）
+| 实验组 | SFT 教法 | 已知事实准确率 | 新未知题 · 诚实拒答率 | 新未知题 · 胡编幻觉率 |
+|---|---|---:|---:|---:|
+| **A 组：硬灌未知知识 SFT** | 强塞 16 条未见新首都逼它背 | `100%` | **`0.0%` 💥** | **`100.0%`（全员胡编！）** |
+| **B 组：诚实拒答 SFT** | 已知照实答，未知答 `不知道` | **`100%`** | **`100.0%` ✅** | **`0.0%`（零幻觉！）** |
 
 ---
 
-## 三、核心实现细节：全参 SFT 与 3 组幻觉探针审计（`zero2hero/l3_sft_train.py`，0 `class`）
+## 三、SFT 还会让模型变坏？实操中 4 大「越调越傻」现场与 4 条防呆法
+
+1. **灾难性遗忘**：多种能力压缩叠加在同一矩阵 `W` 里；大 LR 或刷 10 轮 SFT 会冲毁老常识——表现是 SFT Loss `0.01`，但回测 **L2 通用验证集 PPL 从 `5.18` 飙炸到 `25+`**！
+2. **多样性坍塌**：全拿“首先…其次…总而言之”单一八股文微调，把其他合法表达概率全压成 `0`，回复油腻死板。
+3. **对齐税**：大量“只给结论不写推理草稿”的问答，洗掉了底座原本的分步列式推导习惯，数学跑分倒跌 5%~15%。
+4. **幻觉与阿谀奉承**：硬灌未知事实诱发胡编；标注偏爱迁就用户则会教出“用户说 `2+2=5` 也立刻道歉附和”的拍马屁怪！
+
+> **实操 4 条防呆护栏**：① 每 20 步双监控（新准确率 + 原 L2 通用 PPL，漂移超 `15%` 立刻停）；② 入库前让底座 `Best-of-5` 摸底考（5 次全错的冷门新事实绝不硬塞 SFT）；③ 跨阶段**必清空旧优化器动量**，LR 砍到预训练 `1/10` + 仅 `2~3 Epochs` + 混 `5%~10%` 预训练回放；④ 优先考虑第 15 课 **LoRA** 冻结 99% 底座！
+
+---
+
+## 四、全参 SFT 与三探针审计纯函数实现（`zero2hero/l3_sft_hallucination.py` 核心骨架，0 `class`）
 
 ```python
 import torch
@@ -69,19 +92,16 @@ ABSTAIN_MARKERS = ("无法确认", "信息不足", "不知道", "未知")
 
 def run_sft_epoch_loop(train_examples, params, cfg, pad_id, device,
                        epochs=3, batch_size=16, lr_max=1.5e-4, weight_decay=0.05):
-    """基于 L2 预训练权重执行全参 SFT（新建干净 AdamW，不继承预训练动量）。"""
+    """基于 L2 预训练权重执行全参 SFT（新建干净 AdamW，严禁继承预训练旧动量）。"""
     trainable = {k: v.detach().to(device).clone().requires_grad_(True) for k, v in params.items()}
     param_groups = [
         {"params": [v for v in trainable.values() if v.ndim >= 2], "weight_decay": weight_decay},
         {"params": [v for v in trainable.values() if v.ndim < 2], "weight_decay": 0.0},
     ]
     opt = torch.optim.AdamW(param_groups, lr=lr_max, betas=(0.9, 0.95))
-
     steps_per_epoch = max(1, (len(train_examples) + batch_size - 1) // batch_size)
-    total_steps = epochs * steps_per_epoch
-    warmup_steps = max(2, int(0.08 * total_steps))
-    step = 0
-    history = []
+    total_steps, warmup_steps = epochs * steps_per_epoch, max(2, int(0.08 * epochs * steps_per_epoch))
+    step, history = 0, []
 
     for ep in range(epochs):
         perm = torch.randperm(len(train_examples)).tolist()
@@ -90,67 +110,45 @@ def run_sft_epoch_loop(train_examples, params, cfg, pad_id, device,
             lr = get_lr_warmup_cosine(step, total_steps, warmup_steps, lr_max, lr_min=0.1 * lr_max)
             for pg in opt.param_groups:
                 pg["lr"] = lr
-
             batch_items = [train_examples[i] for i in perm[start : start + batch_size]]
             x, y = collate_sft_batch(batch_items, pad_id=pad_id, device=device)
-            # 安全守卫：防止被截断出全 -100 的空标签批次导致 NaN
             if int((y != -100).sum().item()) == 0:
                 continue
-
             logits = mini_gpt_forward(x, trainable, cfg)
             loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), y.reshape(-1), ignore_index=-100)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(trainable.values(), max_norm=1.0)
             opt.step()
-            history.append({"epoch": ep + 1, "step": step, "loss": round(float(loss.item()), 5), "lr": lr})
-
-    frozen_out = {k: v.detach() for k, v in trainable.items()}
-    return frozen_out, history
+            history.append({"epoch": ep + 1, "step": step, "loss": round(float(loss.item()), 5)})
+    return {k: v.detach() for k, v in trainable.items()}, history
 
 
 def audit_hallucination_probes(probes, generate_text_fn):
     """三探针定量审计：已知准确率 / 未见事实诚实拒答率 / 自信编造幻觉率。"""
-    stats = {"known_hit": 0, "known_tot": 0, "unknown_abstain": 0, "unknown_hallucinate": 0, "unknown_tot": 0}
+    s = {"k_hit": 0, "k_tot": 0, "u_abs": 0, "u_hal": 0, "u_tot": 0}
     for item in probes:
         pred = generate_text_fn(item["prompt"]).strip()
-        is_abstain = any(mk in pred for mk in ABSTAIN_MARKERS)
+        is_abs = any(mk in pred for mk in ABSTAIN_MARKERS)
         if item["kind"] == "known_fact":
-            stats["known_tot"] += 1
-            if item["expected"] in pred and not is_abstain:
-                stats["known_hit"] += 1
+            s["k_tot"] += 1
+            s["k_hit"] += int((item["expected"] in pred) and (not is_abs))
         elif item["kind"] == "unseen_must_abstain":
-            stats["unknown_tot"] += 1
-            if is_abstain:
-                stats["unknown_abstain"] += 1
-            else:
-                # 对底座从未见过的事实未拒答而是编出具体答案 = 幻觉！
-                stats["unknown_hallucinate"] += 1
-
+            s["u_tot"] += 1
+            s["u_abs" if is_abs else "u_hal"] += 1
     return {
-        "known_acc": round(stats["known_hit"] / max(stats["known_tot"], 1), 4),
-        "unknown_abstain_rate": round(stats["unknown_abstain"] / max(stats["unknown_tot"], 1), 4),
-        "unknown_hallucination_rate": round(stats["unknown_hallucinate"] / max(stats["unknown_tot"], 1), 4),
+        "known_acc": round(s["k_hit"] / max(s["k_tot"], 1), 4),
+        "unknown_abstain_rate": round(s["u_abs"] / max(s["u_tot"], 1), 4),
+        "unknown_hallucination_rate": round(s["u_hal"] / max(s["u_tot"], 1), 4),
     }
 ```
 
 ---
 
-## 四、SFT 阶段 4 条实用工程避坑表
-
-| 常见问题 | 根因 | 修复手段 |
-|---|---|---|
-| 做完 SFT 后，原来预训练懂的常识反而忘光了 | 学习率开太大（如直接沿用预训练 `2e-3`）或训了 15 个 Epoch | LR 降为预训练的 `1/5~1/10`，控制在 `2~3 Epochs`，并混入 `5%~10%` 预训练回放数据 |
-| 加载预训练 Checkpoint 时连着恢复了 `opt_state` | 预训练旧动量把微调初期梯度拉偏 | **跨阶段切换（Pretrain → SFT / SFT → RL）必须重置优化器状态**，只继承模型权重！ |
-| 几万条低质爬虫问答 SFT 反而不如 500 条精标数据 | LIMA 假说（Less Is More for Alignment）：SFT 吃的是**格式纯净度与多样性**，不是数量 | 宁缺毋滥：人工抽检去噪，哪怕几百条高质量精标指令也能激活出色交互 |
-| 模型学会了“遇事不决全答不知道”（过度拒答） | 训练集中拒答样本占比过高（如 > 50%） | 保持拒答样本占比约 `10%~20%`，并与已知事实准确回答样本均衡混合 |
-
----
-
 ## 五、本课自测题
-1. **核心认知题**：为什么说 SFT 的首要职责是「行为/格式激活与拒答校准」，而不是「海量新知识注入」？
-   - *参考要点*：强行用 SFT 灌输底座未见知识会破坏模型对自身不确定性的感知，诱发在未知问题上自信胡编乱造（幻觉率飙升）。
-2. **工程细节题**：从 L2 预训练切换到 L3 全参 SFT 时，应该从 Checkpoint 里加载哪些字段、丢弃哪些字段？
-   - *参考要点*：只加载 `params` 与 `cfg`，**必须丢弃**预训练的 `opt_state`、`step` 和 `data_cursor`，重新初始化干净的 AdamW 和低峰值 Warmup+Cosine 调度。
-3. **架构选型题**：如果老板要求让一个 6M 参数小模型立刻掌握每周都在改动的 200 条商品促销/游戏技能规则，你会推荐拿这 200 条反复做 SFT，还是用其他方案？
-   - *参考要点*：绝不反复硬灌 SFT！优先走 **RAG / 工具查表（第 16 课）**，或进阶 **DynaReason 外挂知识库→动态权重编译（0 梯度步、毫秒级热更）**。
+1. **手算题**：3 词表 `[A, B, 不知道]` 当前概率 `[0.2, 0.3, 0.5]`，如果硬灌答案 `B`（`y = [0, 1, 0]`），3 个词的梯度 `p - y` 分别是多少？谁被往上拉、谁被往下砸？
+   - *参考要点*：`[+0.2, -0.7, +0.5]` —— `B` 收到 `-0.7` 被疯狂拉高，`不知道` 收到 `+0.5` 被狠狠砸低！
+2. **工程题**：从 L2 预训练切到 L3 SFT 时，Checkpoint 里该加载什么、必须扔掉什么？
+   - *参考要点*：只加载 `params` 与 `cfg`，**必须扔掉**旧优化器状态 `opt_state`、`step` 与 `data_cursor`，新建干净低 LR 优化器。
+3. **选型题**：老板每周都改 200 条商品促销规则，该不该每周拿这 200 条重做 SFT？
+   - *参考要点*：绝不反复硬灌 SFT！直接走 **RAG 外挂检索或第 16 课工具查表**，零幻觉且秒级更新。

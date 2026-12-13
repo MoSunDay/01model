@@ -2,7 +2,7 @@
 
 > **所属阶段**：L5 · 系统算账、量化导出与毕业实战部署（全课程毕业收官课）
 > **课堂学习笔记（Q&A）**：[24_qa.md](../qa/24_qa.md)（本课提问与大白话答疑沉淀）
-> **学完你能带走**：① 将 24 节课融会贯通为一套 **7 步全离线一键复现流水线**，产出你的第一个个人领域微助手；② 拥有标准化的 **毕业成绩单 JSON 契约与全链路 7 门禁终审脚本**（纯函数，0 `class`）；③ 带走「全课程八大排雷速查表」与迈向 `DynaReason / XianArena / ORLM / k3as` 的高阶路线图。
+> **学完你能带走**：① 用一行 `bash scripts/run_zero2hero_capstone.sh` 在断网环境下从头跑完 24 课全链路，把每关真实数字落盘到 `out/`；② 读懂并运行纯函数 **11 项硬门禁毕业终审器**（`PASS 11/11`，少 1 项即一票否决）；③ 带走「全课程八大致命暗坑排雷速查表」与通往 **L6 `ORLM` 原生推理框架** 的交接地图。
 
 ---
 
@@ -12,47 +12,55 @@
 
 | 术语 / 英文缩写 | 一句话大白话解释 |
 |---|---|
-| **Capstone（毕业闭环）** | 把 L0 到 L5 拆开学的 23 课串联成一条从 0 语料到终端流式对话的完整可运行流水线 |
-| **Scorecard JSON（成绩单契约）** | 用统一 JSON 自动沉淀所有客观实测指标与门禁结果，拒绝凭感觉喊“效果不错” |
-| **Hard Gate（客观硬门禁）** | 每一关设死数值红线（如 0% 泄漏、100% 语法合法、误差 `< 1e-4`），任何 1 项未达标整体即判 FAIL |
-| **Offline Reproducibility** | 固定随机种子与本地确定性脚本，断网环境任何人执行同一行命令都能复现完全一致的验收结果 |
+| **Capstone（毕业闭环）** | 把前 23 课拆开学的零件串成一条完整流水线：从 0 语料分词一直跑到量化导出、KV-Cache 流式对话 |
+| **Scorecard JSON（成绩单契约）** | 用机器可读的 JSON 记下 11 项真实数字，拒绝口头玄学喊“我感觉模型挺聪明” |
+| **Hard Gate（一票否决硬门禁）** | 11 条死红线（0% 泄题、100% 语法合法、误差 `< 1e-4` 等），哪怕 10 项全优、1 项踩线，总判依然 FAIL |
+| **Offline Reproducibility** | 锁死随机种子 `seed=42` 与本地脚本，断网状态下谁敲这行命令都能复现一模一样的 `PASS (11/11)` |
 
 ---
 
-## 一、全课程毕业闭环思维导图
+## 一、全课程 L0 → L5 毕业闭环思维导图
 
 ```mermaid
 flowchart LR
     C24["第24课: LLM-Zero2Hero 毕业闭环"]
 
-    C24 --> S1["1. 地基与分词: 环境自检 + Byte-BPE (100% 无损)"]
-    S1 --> S2["2. 评测先行: 冻结验证集 + N-gram 泄漏扫描 (0% 泄漏)"]
-    S2 --> S3["3. 预训练底座: 清洗 Packing + 5.5M Mini-GPT + 断点续训一致"]
-    S3 --> S4["4. 指令与工具: Loss Masking + LoRA + FSM 约束解码 (100% 合法)"]
-    S4 --> S5["5. 对齐与真推理: DPO/GRPO + 反事实翻转 + 双门禁晋级"]
-    S5 --> S6["6. 安全量化交付: safetensors + SHA-256 防篡改 + 混合精度头"]
-    S6 --> S7["7. 终端交互验收: KV-Cache 流式对话 + 毕业成绩单 JSON 全绿"]
+    C24 --> S1["1. 地基与分词 (#01-#05): 环境自检 + Byte-BPE 100% 无损"]
+    S1 --> S2["2. 评测先行 (#09-#10): 冻结考卷 + 8-gram 查重 0% 泄题"]
+    S2 --> S3["3. 预训练底座 (#06-#12): Mini-GPT 预训练 + 断电续训 0 偏差"]
+    S3 --> S4["4. 指令与工具 (#13-#16): Loss Masking + LoRA + FSM 100% 合法"]
+    S4 --> S5["5. 对齐真推理 (#17-#20): DPO/GRPO + 反事实翻转 + 零漂移"]
+    S5 --> S6["6. 安全量化包 (#21-#22): 显存算账 + safetensors SHA-256 防篡改"]
+    S6 --> S7["7. 终审成绩单 (#23-#24): KV-Cache 对拍提速 + 11/11 硬门禁全绿"]
 ```
 
 ---
 
-## 二、7 步毕业实战流水线与客观过关红线表
+## 二、真刀真枪：V100 毕业 11 项硬门禁实测成绩单（`out/l5_24_capstone_scorecard.json`）
 
-目标作品：**离线个人「算术 + 动态规则问答」微型助手（~5.5M 参数，消费级单卡 / CPU 均可跑通）**。每一步都必须产出磁盘证据并通过硬门禁，才允许进入下一步：
+为什么工业级训练不能只看“我觉得回答还行”？因为只要漏看任意一关，模型就会带着隐形炸弹上线（例如常规 `100%` 却反事实 `0%`、或者权重被人改了 1 个字节都没发现）。下面就是本仓库在 V100 上跑通 `bash scripts/run_zero2hero_capstone.sh` 产出的 **11 项真实体检总表**：
 
-| 流水线阶段 | 串联课次 | 核心落盘产物 | 客观过关红线（硬门禁） |
-|---|---|---|---|
-| **Step 1 · 环境与分词** | `#01, #05` | `out/tokenizer.json` | 1000 条中英混合文本编解码 **100% 无损往返** |
-| **Step 2 · 评测先行** | `#09, #10` | `out/eval_frozen.jsonl` | 训练/验证 8-gram 重叠率 **`0.0%`**，故障注入探针全检出 |
-| **Step 3 · 预训练底座** | `#06–#08, #11–#12` | `out/pretrain_ckpt.safetensors` | Val PPL 显著下降，中断续训 10 步 Loss 偏差 **`< 1e-5`** |
-| **Step 4 · SFT + LoRA + 工具** | `#13–#16` | `out/sft_lora_tool.safetensors` | 仅回答与工具调用区算 Loss；FSM 约束输出 **`100%`** 语法合法 |
-| **Step 5 · 对齐与反事实** | `#17–#20` | `out/aligned_champion.safetensors` | GRPO 超 SFT **`>= +10%`**；CF 翻转 **`>= +20%`**；无关漂移 **`< 1%`** |
-| **Step 6 · 安全导出与量化** | `#21–#22` | `out/release_bundle/` | 1 字节篡改 **100% 拒载**；混合精度头 `max_logit_err < 0.05` |
-| **Step 7 · KV-Cache 对话** | `#23–#24` | `out/capstone_report.json` | 32 步贪心与无 Cache 误差 **`< 1e-4`**，提速 **`>= 2.0×`** |
+| # | 门禁指标（`metric`） | 大白话查什么 | 对应课次 | 及格红线 | V100 真实实测 | 终审 |
+|---:|---|---|---|---:|---:|---|
+| 1 | `bpe_roundtrip_acc` | 分词编码再解码能否 100% 还原原文 | `#05` | `>= 1.0` | **`1.0`（100%）** | PASS |
+| 2 | `eval_leak_rate` | 训练集与冻结考卷 8-gram 泄题比例 | `#09/#10` | `<= 0.0` | **`0.0`（0% 泄漏）** | PASS |
+| 3 | `resume_max_loss_diff` | 中断后读档续训与一口气跑完的 Loss 差 | `#11` | `< 1e-5` | **`0.0`（逐比特一致）** | PASS |
+| 4 | `fsm_syntax_valid_rate` | 状态机约束解码下工具 JSON 合法率 | `#16` | `>= 1.0` | **`1.0`（100% 合法）** | PASS |
+| 5 | `grpo_over_sft_gain` | GRPO 可验证强化学习相对 SFT 正确率净涨 | `#18` | `>= +0.10` | **`+0.25`（+25%）** | PASS |
+| 6 | `cf_over_sft_gain` | 成对反事实翻转相对纯 SFT 遵从率净涨 | `#20` | `>= +0.20` | **`+0.9609`（+96.1%）** | PASS |
+| 7 | `irr_flip_rate` | 无关规则微扰时答案乱跳的比例 | `#20` | `< 0.01` | **`0.0`（0% 乱跳）** | PASS |
+| 8 | `tamper_1byte_rejected` | 权重最后 1 字节被篡改时能否当场拒载 | `#22` | `== True` | **`True`（100% 拦截）** | PASS |
+| 9 | `quant_max_logit_err` | 混合精度头 INT8 相对 FP32 最大 Logit 误差 | `#22` | `< 0.05` | **`0.034225`** | PASS |
+| 10 | `kv_parity_max_diff` | KV-Cache 32 步贪心与无 Cache 全量重算误差 | `#23` | `< 1e-4` | **`6.26e-7`** | PASS |
+| 11 | `kv_speedup_ratio` | KV-Cache 相对无 Cache 实测提速倍率 | `#23` | `>= 2.0×` | **`2.132×`** | PASS |
+
+> **总判结果**：**`PASS (11/11)`**！每一行数字都有 `out/l*_*.json` 磁盘实据可查，绝非估算或拍脑袋。
 
 ---
 
-## 三、完整纯函数「毕业成绩单 7 门禁终审器」（`zero2hero/l5_capstone_gate.py`，0 `class`）
+## 三、完整纯函数「11 门禁终审器」与一键复现命令
+
+### 1. 纯函数毕业终审核心（`zero2hero/l5_capstone_gate.py`，0 `class`）
 
 ```python
 import json
@@ -75,7 +83,7 @@ CAPSTONE_THRESHOLDS = {
 
 
 def check_single_gate(metric_name, actual, op, target):
-    """纯函数单门禁裁决器，返回结构化判定记录。"""
+    """纯函数单门禁裁决器：按 ge/le/lt/eq 判定实际指标是否过红线。"""
     if op == "ge":
         ok = float(actual) >= float(target)
     elif op == "le":
@@ -90,7 +98,7 @@ def check_single_gate(metric_name, actual, op, target):
 
 
 def evaluate_capstone_report(report, thresholds=None):
-    """对 7 步毕业成绩单执行全量硬门禁终审，缺失任何必考指标一律判不通过。"""
+    """对 11 项毕业指标执行一票否决终审：缺任意 1 项或未达红线即判 FAIL。"""
     rules = CAPSTONE_THRESHOLDS if thresholds is None else thresholds
     details = []
     for key, (op, target) in rules.items():
@@ -105,7 +113,7 @@ def evaluate_capstone_report(report, thresholds=None):
 
 
 def write_capstone_scorecard(out_path, report, thresholds=None):
-    """生成带 UTC 时间戳与逐项门禁明细的毕业成绩单 JSON（离线可复查证据）。"""
+    """生成带 UTC 时间戳与逐项门禁明细的毕业成绩单 JSON（离线可审计）。"""
     all_passed, details, summary = evaluate_capstone_report(report, thresholds=thresholds)
     payload = {
         "project": "LLM-Zero2Hero",
@@ -121,53 +129,48 @@ def write_capstone_scorecard(out_path, report, thresholds=None):
     return all_passed, str(target)
 ```
 
-一键全离线复现入口骨架（`scripts/run_zero2hero_capstone.sh`）：
+### 2. 一键全离线复现命令（真实脚本：`scripts/run_zero2hero_capstone.sh`）
+
+在仓库根目录直接敲下面两行，即可按顺序跑完全部 24 个模块并在末尾输出 11 门禁总成绩单：
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-export PYTHONHASHSEED=42
-export CUBLAS_WORKSPACE_CONFIG=:4096:8
-python3 -m zero2hero.l0_env_check --seed 42
-python3 -m zero2hero.l1_bpe --train out/tokenizer.json
-python3 -m zero2hero.l2_eval_first --freeze out/eval_frozen.jsonl
-python3 -m zero2hero.l2_pretrain --out out/pretrain_ckpt.safetensors --seed 42
-python3 -m zero2hero.l3_lora_tool --init out/pretrain_ckpt.safetensors --out out/sft_lora_tool.safetensors
-python3 -m zero2hero.l4_grpo_cf --init out/sft_lora_tool.safetensors --out out/aligned_champion.safetensors
-python3 -m zero2hero.l5_quant_export --in out/aligned_champion.safetensors --out out/release_bundle
-python3 -m zero2hero.l5_capstone_gate --bundle out/release_bundle --scorecard out/capstone_report.json
+bash scripts/run_zero2hero_capstone.sh
+# 单独重审已有 out/ 报告并打印总判：
+python3 -m zero2hero.l5_capstone_gate --reports-dir out --out out/l5_24_capstone_scorecard.json
 ```
 
 ---
 
 ## 四、全课程「八大致命暗坑」终极排雷速查表
 
-| 暗坑现象 | 最可能根因 | 回查课次 |
+以后自己训任何大模型，出怪现象直接按症状查表秒定位：
+
+| 翻车症状 | 最可能根因 | 立刻回查 |
 |---|---|---|
-| Loss 剧烈震荡或直接变 `NaN` | 忘记 `zero_grad` / 无 Warmup / 无梯度裁剪 / 未加 QK-Norm | 第 2、4、7、8 课 |
-| 训练 Loss 秒降到 `0.01`，生成却全是乱码 | 因果掩码下三角画反导致「偷看未来」或 DPO 漏做 `logits[:, :-1]` 错位 | 第 6、8、17 课 |
-| 验证集分数飙升，换真实用户题瞬间拉胯 | 数据去重不彻底造成近重复泄漏，或评测集未冻结 | 第 9、10 课 |
-| SFT 后模型老爱复述用户问题或自己瞎编工具结果 | 未把 Prompt 与 `<result>...</result>` 区标签设为 `-100` | 第 13、16 课 |
-| RL 奖励曲线创新高，输出退化成“因此因此……” | 代理奖励有长度/关键词漏洞 + 撤掉了 `k3` KL 锚点 | 第 18、19 课 |
-| 常规测试 95 分，把规则一反转立刻答错 | 纯 SFT 背了统计捷径，缺成对反事实翻转与无关零漂移约束 | 第 20 课 |
-| 1B 模型微调刚启动就爆显存（OOM） | 忽略了 AdamW `8P` 静态显存或未开 FlashAttn / Checkpointing / LoRA | 第 15、21 课 |
-| 推理第 2 个字开始胡言乱语或中文冒 `` 乱码 | KV-Cache 漏传 `RoPE pos_offset` / Top-P 未保第 1 词 / 缺 UTF-8 流式缓冲 | 第 23 课 |
+| Loss 剧烈震荡或直接变 `NaN` | 忘写 `zero_grad` / 无 Warmup / 无梯度裁剪 / 未加 QK-Norm | 第 2、4、7、8 课 |
+| 训练 Loss 跌到 `0.01`，一推理全是乱码 | 因果掩码下三角画反（偷看未来）或漏做 `logits[:, :-1]` 错位 | 第 6、8、17 课 |
+| 验证集考 99 分，换新题瞬间拉胯 | 数据近重复泄题未清洗，或评测集没提前冻结 | 第 9、10 课 |
+| SFT 后爱复读用户提问或伪造工具结果 | Prompt 与 `<result>...</result>` 区未填 `-100` 屏蔽 Loss | 第 13、16 课 |
+| RL 奖励一路创新高，输出却变成“因此因此……” | 代理奖励可被套话刷分 + 撤掉了 `k3` KL 锚点 | 第 18、19 课 |
+| 常规测试 `100%`，把规则改 1 个字就全错 | 纯 SFT 背了统计捷径，缺成对反事实翻转与无关零漂移约束 | 第 20 课 |
+| 1B/7B 微调刚启动就爆显存（OOM） | 没算 AdamW `8P` 静态账，或未开 FlashAttn / Checkpointing / LoRA | 第 15、21 课 |
+| 推理第 2 字起乱码，或中文隔三差五蹦 `` | KV-Cache 漏传 `RoPE pos_offset` / Top-P 没保老大 / 缺 UTF-8 缓冲 | 第 23 课 |
 
 ---
 
-## 五、毕业之后去哪儿？四条高阶实战进阶路线
+## 五、毕业之后去哪儿？四条实战进阶路线
 
-1. **动态外挂知识推理新范式（`DynaReason`）**：探索「永久冻结循环底座 + 外挂知识库毫秒级编译动态权重（`opt=0`）」，打破静态权重记不住高频变动规则的天花板；
-2. **多智能体与不完全信息博弈（`XianArena`）**：把 L4 的可验证 RL 与反事实评测推向多步对抗博弈与自博弈天梯；
-3. **底层极致性能推理内核（`ORLM`）**：详见配套联合教程 [07_L6_orlm_inference_engine.md](../07_L6_orlm_inference_engine.md)——完整拆解如何把本课导出的 `safetensors` 与 300 行 Python KV-Cache 原型交接给 **Zig + CUDA 原生推理框架 ORLM**（PagedAttention、FP8 Block-128 GEMV、CUDA Graph、Adaptive MTP 与三级 `cache_salt`）；
-4. **多机 GPU 集群与算力调度（`k3as`）**：把单卡训练闭环升级为分布式弹性调度、自动断点恢复与全链路可观测工程平台。
+1. **底层原生高性能推理引擎（`ORLM`）**：立刻衔接阅读下一篇 [第七课（L6）· 训练交接给 ORLM 生产推理框架](../07_L6_orlm_inference_engine.md)——亲眼看你手写的 300 行 Python KV-Cache 与 `safetensors`，如何进化成 **Zig + CUDA 生产框架**（PagedAttention、FP8 Block-128 GEMV、CUDA Graph 砍 99.1% 发射、Adaptive MTP 跑到 `237 tok/s`）；
+2. **动态外挂知识推理（`DynaReason`）**：从“把知识硬背进静态权重”升级为“冻结通用底座 + 外部规则毫秒级动态编译”，根治高频变更业务规则的遗忘与幻觉；
+3. **多智能体博弈与自博弈强化学习（`XianArena`）**：把 L4 的可验证 RLVR 与反事实检验升级到多步不完全信息对抗场景；
+4. **多机 GPU 集群调度与可观测平台（`k3as`）**：把单卡可复现闭环扩展到分布式集群弹性训练、断点自动恢复与全链路指标监控。
 
 ---
 
 ## 六、终极毕业自测题（面试级三连问）
 
-1. **全链路诊断题**：老板给你一份 10 万条医疗问答语料和 1 张 24 GB 显卡，要求 1 周内微调出一个「严守 JSON 格式、不瞎编药名、推理延迟低」的助手。请按 L0→L5 顺序列出你的 5 个关键技术决策。
-   - *参考要点*：① **Eval-First** 先冻结合格率/幻觉/反事实禁编测试集并做近重复去重；② **算账选型** 24 GB 显存上 QLoRA/LoRA + FlashAttn + Checkpointing；③ **SFT** 严格回答区 Loss Masking + 拒答样本防硬灌幻觉；④ **推理护栏** FSM 约束解码保 100% 合法 JSON + 混合精度头 `safetensors` 导出；⑤ **双门禁** 验证通用 PPL 不退化且 KV-Cache 黄金对拍 `< 1e-4` 方可上线。
-2. **方法论对比题**：什么时候该用 **预训练**、什么时候该用 **SFT / LoRA**、什么时候必须上 **GRPO / RLVR** 或 **外挂工具 / 知识库**？
-   - *参考要点*：灌注新领域海量知识靠预训练/继续预训练；对齐交互格式与激活已有能力靠 SFT/LoRA；在可验算难题上突破老师上限靠 GRPO/RLVR；精确计算与高频变动规则绝不硬塞参数，直接交给外部工具或动态知识库！
-3. **工程底线题**：为什么本课程坚持「先立 Eval-First 标尺、全链路纯函数无隐藏状态、交付 `safetensors + SHA-256`、晋级走双门禁」四条工程纪律？
-   - *参考要点*：大模型训练是高成本随机过程，任何一处隐蔽状态污染、数据泄漏或单指标作弊都会让你白烧几天算力却得出错误结论；这四条纪律把“炼丹玄学”变成了可复现、可审计、可回滚的确定性工程！
+1. **实战架构题**：给你 10 万条医疗问答语料和 1 张 24 GB 显卡，要求 1 周内交付一个「100% 严守 JSON、绝不瞎编药名、低延迟」的助手。请按 L0→L5 列出 5 个关键技术拍板。
+   - *参考要点*：① **Eval-First** 先冻结 JSON 合法率/禁编幻觉/反事实测试集并做 8-gram 去重；② **显存算账** 24 GB 必须上 QLoRA/LoRA + FlashAttn + Checkpointing；③ **SFT** 严格只对回答区算 Loss，并配拒答样本防硬灌幻觉；④ **部署护栏** 用 FSM 状态机保 `100%` 合法 JSON + 混合精度头 `safetensors` + SHA-256 导出；⑤ **双门禁** 验证通用 PPL 不退化且 KV-Cache 误差 `< 1e-4` 才准上线。
+2. **方法论选型题**：什么时候用 **预训练**？什么时候用 **SFT / LoRA**？什么时候必须上 **GRPO / RLVR** 或 **外挂工具**？
+   - *参考要点*：往模型大脑里灌海量新领域知识靠预训练/继续预训练；教它守对话格式、激发已有知识靠 SFT/LoRA；在可自动验算的难题上突破人类示范天花板靠 GRPO/RLVR；精确算术与实时变动规则绝不靠模型硬背，直接接外部工具或外挂知识库！
+3. **工程纪律题**：为什么全课程死磕「先立 Eval-First、纯函数无隐藏状态、`safetensors + SHA-256`、一票否决硬门禁」四条规矩？
+   - *参考要点*：大模型训练是高成本随机过程，任何一处隐藏状态污染、数据泄题或单指标刷分都会白烧算力得出假结论；这四条铁律把“看天吃饭的炼丹玄学”变成了可复现、可审计、可回滚的确定性工程！

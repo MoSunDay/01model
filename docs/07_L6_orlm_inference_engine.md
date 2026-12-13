@@ -1,7 +1,7 @@
 # 第七课（L6 工业级推理篇）· 训练交接给 ORLM：从 Python 原型到 Zig + CUDA 生产推理框架
 
 > **本课定位**：`LLM-Zero2Hero（01model）` 与 **`ORLM`（Pure Zig 0.14 + Volta `sm_70` CUDA 推理框架）** 的联合实战桥梁课。
-> **学完你能彻底贯通**：① **训练框架（`01model`）**与**推理框架（`ORLM`）**的清晰分工与 4 件套交接契约；② 你在第 5–23 课手写的每一段 Python 原型，如何 **1 对 1 演进**成 `ORLM` 里能把 Tesla V100 跑满 **237 tok/s** 的生产级 Zig + CUDA 引擎；③ 彻底理解 **PagedAttention、FP8 融合算子、CUDA Graph（-99.1% 核发射）、Adaptive MTP 投机解码、Continuous Batching 与三级 `cache_salt` 前缀缓存**六大现代推理加速核心技术。
+> **学完你能彻底贯通**：① 用「搬 3 GB 货花 `3.3 ms`、算 1 个字只花 `0.048 ms`」的物理算账，彻底明白为什么生产上线不能用 Python `for` 循环跑推理；② 手算透 **FP8 融合算子、PagedAttention（16 字/页）、CUDA Graph（797→6 次发射）、Adaptive MTP 投机解码（`237 tok/s`）与 Continuous Batching（4 人拼车共享 1 份带宽）** 五大硬核加速术；③ 拿到训练侧交接给 `ORLM` 的 4 件套验收清单与完整构建、压测命令。
 
 ---
 
@@ -11,13 +11,13 @@
 
 | 术语 / 英文缩写 | 一句话大白话解释 |
 |---|---|
-| **mmap（内存映射零拷贝）** | 直接把磁盘上几十 GB 模型权重映射成内存地址按需读取，避免重复拷贝撑爆系统内存 |
-| **GEMM vs GEMV** | GEMM = 矩阵×矩阵（Prefill 阶段，吃满 GPU 算力）；GEMV = 向量×矩阵（Decode 阶段，被显存搬运带宽卡脖子） |
-| **PagedAttention（分页注意力）** | 像操作系统虚拟内存一样把 KV-Cache 切成固定 **16 字/页**按需分配，彻底消灭高并发显存碎片 |
-| **CUDA Graph（计算图录屏）** | 启动时预先把几百个 CUDA 核录成一键宏，推理时 1 次发射轰完，把核发射次数从 ~797 砍到 6 次（-99.1%） |
-| **Adaptive MTP（无损投机解码）** | 超快草稿头先连猜 2–5 词，主模型 1 步同时验证批改——数学 100% 无损，并在线自适应调猜词长度提速 +43% |
-| **Continuous Batching** | 迭代级连续批处理：多用户请求随到随插队、答完即释放，并发共享 1.0× 权重读取带宽 |
-| **`cache_salt` 三级卸载** | 给多轮对话贴会话标签，历史 KV 在 `GPU 显存 ↔ 锁页内存 ↔ NVMe 硬盘` 自动热冷搬家，多轮命中率 99.65% |
+| **mmap（内存映射零拷贝）** | 直接把硬盘里几十 GB 权重映射到内存地址按需读取，不用先整份拷贝进内存，防内存翻倍爆掉 |
+| **GEMM vs GEMV** | GEMM = 矩阵×矩阵（Prefill 吃满 GPU 算力）；GEMV = 向量×矩阵（Decode 被显存搬运速度卡死） |
+| **PagedAttention（分页注意力）** | 像操作系统分内存页一样把 KV-Cache 切成 **16 字/页**按需领用，彻底干掉高并发显存碎片 |
+| **CUDA Graph（计算图录屏）** | 开机先把 ~797 个算子录成一键宏，推理时只发 6 次指令全轰完（核发射直砍 **-99.1%**） |
+| **Adaptive MTP（自适应投机解码）** | 超快草稿头先连猜 2–5 字，主模型 1 步批改——**100% 数学无损**，按好猜/难猜自动调猜词长度 |
+| **Continuous Batching** | 迭代级拼车：多用户请求随到随上车、答完即下车，多人共享 1 份权重显存搬运带宽 |
+| **`cache_salt` 三级卸载** | 给对话贴会话盐标签，历史 KV 在 `GPU 显存 ↔ 锁页内存 ↔ NVMe` 自动冷热搬家，多轮命中 **99.65%** |
 
 ---
 
@@ -25,8 +25,8 @@
 
 ```mermaid
 flowchart LR
-    TRAIN["训练侧: LLM-Zero2Hero (Python / PyTorch)"]
-    CONTRACT["标准交付契约 (4件套)"]
+    TRAIN["训练侧: 01model (Python / PyTorch)"]
+    CONTRACT["标准交接契约 (4件套)"]
     ENGINE["推理框架: ORLM (Zig 0.14 + Volta CUDA)"]
 
     TRAIN --> T1["L0-L2: 梯度 / BPE / Mini-GPT / 预训练"]
@@ -35,89 +35,94 @@ flowchart LR
 
     T3 --> CONTRACT
     CONTRACT --> C1["权重: model.safetensors 或 GGUF (零 pickle)"]
-    CONTRACT --> C2["架构配置: config.json (层数 / GQA / RoPE theta)"]
-    CONTRACT --> C3["词表与模板: tokenizer.json + ChatML 规则"]
-    CONTRACT --> C4["验收锚点: manifest SHA-256 + 黄金 Reference Logit"]
+    CONTRACT --> C2["结构配置: config.json (层数 / GQA / RoPE theta)"]
+    CONTRACT --> C3["词表模板: tokenizer.json + 特殊控制符 ID"]
+    CONTRACT --> C4["对拍锚点: manifest SHA-256 + 黄金 Reference Logit"]
 
     CONTRACT --> ENGINE
-    ENGINE --> E1["加载与内存: mmap 零拷贝 + Host-RAM 预烘焙 + 快速热切"]
-    ENGINE --> E2["核心算子: FP8 Block-128 GEMV + SMEM LUT + INT4 草稿头"]
-    ENGINE --> E3["显存管理: PagedAttention (16 tok/页) + FP8 KV + QSA 稀疏"]
-    ENGINE --> E4["极致提速: CUDA Graph (-99.1%发射) + Adaptive MTP 投机解码"]
-    ENGINE --> E5["在线服务: Continuous Batching + 三级 cache_salt + OpenAI SSE"]
+    ENGINE --> E1["加载: mmap 零拷贝 + Host-RAM 预烘焙 (<0.1ms 热切)"]
+    ENGINE --> E2["算子: FP8 Block-128 融合 GEMV + 512B SMEM 查表"]
+    ENGINE --> E3["显存: PagedAttention (16 tok/页) + FP8 KV"]
+    ENGINE --> E4["提速: CUDA Graph (-99.1%发射) + Adaptive MTP (237 tok/s)"]
+    ENGINE --> E5["服务: Continuous Batching + 三级 cache_salt + OpenAI SSE"]
 ```
 
 ---
 
-## 二、为什么要把「训练」和「推理」拆成两套框架？
+## 二、掰开算透：用 5 笔小学物理账看懂现代推理框架
 
-很多小白刚训完模型会问：“我用第 23 课的 PyTorch + KV-Cache 不就能对话了吗，为什么工业界还要专门写 `ORLM`（或 vLLM / SGLang / llama.cpp）这样的推理框架？”
+### 1. 为什么 Python 单字 Decode 慢到离谱？（V100 物理带宽账）
 
-我们在第 23 课在 V100 上跑 `l5_kv_runtime.py` 时，其实**已经亲手撞到了 4 堵生产高墙**：
-1. **Python 核发射墙（Launch Overhead）**：Decode 每步只算 1 个 Token，PyTorch 每层要从 Python 发射十几个微小 CUDA Kernel，GPU 算力大部分在干等 CPU 派发指令！
-2. **显存带宽墙（Memory-Bandwidth Bound）**：Decode `batch=1` 时，每生成一个字都要把整份几十 GB 权重从 HBM2 显存搬进计算单元一次，搬完只算 1 个词，算力利用率不到 2%！
-3. **显存碎片墙（KV Fragmentation）**：教学版 `torch.cat([k_past, k_new])` 要求整段历史 KV 必须连续存放；高并发多用户长度各异时，连续预分配会浪费 60%+ 显存，动不动 OOM！
-4. **多轮重复算墙（Redundant Prefill）**：用户发第 10 轮对话时，前 9 轮 8,000 个 Token 如果每次从头 Prefill，首字延迟（TTFT）动辄 8 秒以上！
+Tesla V100 有两项硬件上限：显存搬运带宽 **`900 GB/s`**，FP16 矩阵算力 **`125,000 GFLOP/s`**。现在拿一个每次激活 **`3B` FP8 权重（体积 `3 GB`）** 的 MoE 模型算单人吐字（`M = 1`）：
+- **搬货时间**（把 3 GB 权重从显存搬进计算核）：`3 GB ÷ 900 GB/s ≈ 3.3 ms`；
+- **算题时间**（只算 1 个新字，需 `2 × 3B = 6 GFLOP`）：`6 ÷ 125,000 ≈ 0.048 ms`！
 
-**分工原则一句话总结**：
-- **`01model`（Python / PyTorch）负责「灵活试错、求导训练、对齐与导出」**——训练是吞吐密集的大 Batch 计算，PyTorch 动态图与自动求导最趁手；
-- **`ORLM`（Zig + CUDA）负责「零开销运行、压榨显存带宽、高并发服务」**——推理不需要反向传播，去掉 Python 解释器与框架包袱，直接面向硬件极限！
-- 更巧的是：**`ORLM` 和 `01model` 遵循完全一致的「纯数据结构 + 顶层自由函数、0 `class`、严格控制单文件行数」设计哲学**，学完本课代码，你可以直接无缝读懂 `ORLM` 源码！
+**残酷真相**：显卡花 **`3.3 ms` 搬货，只花 `0.048 ms` 算题**——**`98.5%` 的时间芯片全在干等显存送货**！这就是第 23 课说 Decode 是「显存带宽密集（Memory-Bound）」的真正数字来源。下面 4 招，招招精准打在这笔物理账上：
+
+### 2. 第一招：FP8 融合算子——把显存流量直接砍掉 `9×`！
+
+- **教学版做法（先反量化再算）**：把 `1 GB` 量化权重读进来解成 `4 GB` FP32 写回显存，再读 `4 GB` FP32 做矩阵乘 → 显存总线来回折腾 **`9 GB`**！
+- **`ORLM` 做法（`cuda/fp8/fp8_gemv.cu`）**：直接读 `1 GB` FP8 进芯片，用 **512 字节片上 Shared Memory 查表**现场解码、`__hfma2` 寄存器内边解边算直接出结果，**绝不把大矩阵写回显存** → 在 V100 上跑出 **`670–982 GB/s`**，几乎贴着 900 GB/s 物理极限飞！
+
+### 3. 第二招：PagedAttention（16 字/页）——把 `96%` 显存浪费变 `94.5%` 利用率！
+
+假设 4 个用户同时聊天，系统最大支持 `4096` 字，但 4 人当前实际只聊了 **`[100, 300, 50, 200]`** 字（合计 `650` 字）：
+- **传统连续预分配**：不知道谁会写满，只能每人按最大长度圈地 → 占 **`4 × 4096 = 16,384` 格**，只用了 `650` 格，**白白浪费 `96%` 显存**！
+- **`ORLM` 分页池（`src/cache/kv_pool.zig`，`16 字/页`）**：用完 16 字再领下一页！4 人分别领 `7 + 19 + 4 + 13 = 43` 页 = **`688` 格**，最多只浪费每条对话最后一页的零头（平均 8 字/人），利用率飙到 **`94.5%`**！叠加 FP8 KV，单张 32 GB V100 塞进 **`145K tokens`**，双卡塞进 **`312K tokens`**！
+
+### 4. 第三招：CUDA Graph（`797 → 6` 次发射）——干掉 Python 喊话延迟！
+
+第 23 课我们在 V100 上看到小模型用 Python 循环跑 KV-Cache 几乎没提速，根因就在这：
+- 常规执行每吐 1 字，CPU 要依次向 GPU 喊 **`~797` 次**“发射 RMSNorm…发射 GEMV…发射 RoPE…”；哪怕每次喊话只耗 `10 µs`，光发号施令就要吃掉 **`~8 ms/字`**！
+- **`ORLM`（`src/model/cuda_graphs.zig`）**：启动时花 `168 ms` 预先把 76 张前向图录成“一键宏”，把每步唯一会变的 `pos` 和 `kv_len` 放 GPU 显存里（`pos_dev / kv_len_dev`）；推理时改完这俩整数，**`6` 次重放**轰完一整步，核发射直降 **`-99.1%`**！
+
+### 5. 第四招：Adaptive MTP 投机解码 + Continuous Batching——搬一次货多干几倍活！
+
+既然搬一次 3 GB 权重，算 1 个字（`17.5 ms`）和顺便算 6 个字（`23.4 ms`）耗时几乎差不多，那就有两种“拼车白嫖”神技：
+1. **纵向拼车（Adaptive MTP，自己连猜多步，100% 数学无损）**：
+   - 超快 INT4 草稿头（仅耗 `344 µs`）先连猜 `d` 个字，再拼成 `1 + d` 个字让主模型 **1 次前向同时批改**——猜中全收、猜错原地替换，分布与逐字生成**严格一致**！
+   - **为什么必须 Adaptive（动态调 `d`）？** 算两笔期望账就懂：
+     - **写代码好猜（单字命中率 `p = 0.85`）**：猜 `d = 5` 步，期望 1 步白赚 **`1 + 0.85 + 0.85² + 0.85³ + 0.85⁴ + 0.85⁵ ≈ 3.77` 个字**，吞吐飙至 **`237 tok/s`**！
+     - **写散文难猜（单字命中率 `p = 0.40`）**：硬猜第 4、5 步命中率仅 `2.5%` 和 `1%`，纯属白算！Adaptive 控制器在线估计 `p_hat` 后自动把 `d` 收窄到 `2`，实测中文推理反超固定 `d = 5` 高达 **`+43.3%`**！
+2. **横向拼车（Continuous Batching，4 人共享 1 份带宽）**：
+   - 4 位用户同时 Decode 时，**依然只从显存搬 `1` 份权重**，顺便把 4 人的向量合成 `[4, D]` 一起乘完，实测 4 并发吞吐 **`+51.6%`**，`p95` 延迟反降 **`35.4%`**！
 
 ---
 
-## 三、从 `01model` 到 `ORLM`：八大核心技术 1 对 1 演进全景表
+## 三、从 `01model` 到 `ORLM`：八大模块 1 对 1 演进全景表
 
-下面把你在 L1–L5 亲手写过的每一块 Python 积木，精确映射到 `ORLM` 的生产级 Zig/CUDA 实现：
-
-| 技术模块 | `01model` 教学原型（Python） | `ORLM` 生产推理框架（Zig + CUDA） | 解决了什么生产瓶颈 & 实测收益 |
+| 技术模块 | `01model` 教学原型（Python） | `ORLM` 生产框架（Zig + CUDA） | 生产收益（V100 实测） |
 |---|---|---|---|
-| **1. 安全权重加载** | `l5_quant_export.py`（`safetensors` + SHA-256 `manifest`） | `src/format/safetensors.zig`（多 shard 零拷贝 `mmap`）+ `src/model/host_slab.zig`（`MADV_HUGEPAGE` 预烘焙） | 杜绝 pickle 风险；多模型常驻系统 RAM、丢弃页缓存防 2× 内存膨胀，切模型指针重定位 `< 0.1 ms` |
-| **2. 量化与计算核** | `l5_quant_export.py`（逐通道 INT8 先反量化回 FP32 再算） | `cuda/fp8/fp8_gemv.cu`（FP8 Block-128 + 512B SMEM 查表 + `__hfma2` 融合 GEMV）+ `int4_lm_head.cu` | 绝不把大矩阵反量化写回 HBM2！片上寄存器边解边算，在 V100 跑出 **670–982 GB/s** 接近 HBM2 极限 |
-| **3. KV-Cache 显存** | `l5_kv_runtime.py`（`torch.cat` 连续大张量拼接） | `src/cache/kv_pool.zig`（`PagedKvPool` **16 tok/页** FP8 KV）+ `cuda/attention/paged_decode.cu` | 像操作系统虚拟内存分页一样消除碎片，单张 32G V100 塞进 **145K tokens**，2 卡 **312K tokens** |
-| **4. 消除核发射开销** | 第 23 课撞墙：Python 逐层循环发射 Kernel | `src/model/cuda_graphs.zig`（`warmupGraphs` 启动预捕获 76 张计算图 + 设备端 `pos_dev/kv_len_dev`） | 单步 CUDA Kernel 发射从 **~797 次 → 6 次（-99.1%）**，消除冷启动抖动 |
-| **5. 打破带宽墙（吐字加速）** | `l5_kv_runtime.py` 每步只解 1 个 Token | `src/sampling/adaptive_mtp.zig`（MTP 投机解码 `draft=1..5` + 几何生存 MLE 在线调长度） | 1 次目标前向并行验证多词，数学上**100% 无损**！中文推理提速 **+43.3%**，35B MoE 飙至 **237 tok/s** |
-| **6. 并发吞吐调度** | 单请求串行生成 | `src/server/scheduler.zig` + `batch_policy.zig` + 批处理注意力核（`--max-batch 4`） | `B` 个用户共享 **1.0× 权重读取带宽**，4 并发吞吐提升 **+51.6%**，`p95` 延迟下降 **35.4%** |
-| **7. 采样管线** | `l5_kv_runtime.py`（`Temp → Top-K → Top-P` 保第 1 词） | `src/sampling/sampler.zig`（`buildFilteredDist` 含 `min_p` + 无损投机拒绝采样 `DraftVerifyResult`） | 零 Python 循环开销，同时支持贪心精确校验与 `temp > 0` 无损投机采样 |
-| **8. 多轮前缀缓存与服务** | 单次终端打印 + UTF-8 流式缓冲 | `src/cache/salt/`（`GPU VRAM ↔ Pinned RAM ↔ NVMe` 三级 `cache_salt`）+ `src/server/http.zig` | 8.3K 长对话换出/恢复 `< 200 ms`，前缀命中 **99.65%**（Prefill **13.7× 提速**），原生 OpenAI SSE + Prometheus `/metrics` |
+| **1. 权重加载** | `l5_quant_export.py`（`safetensors` + SHA-256） | `src/format/safetensors.zig`（零拷贝 `mmap`）+ `host_slab.zig` | 杜绝 pickle；RAM 常驻热切 `< 0.1 ms` |
+| **2. 量化算子** | `l5_quant_export.py`（INT8 反量化回 FP32） | `cuda/fp8/fp8_gemv.cu`（Block-128 + 512B LUT）+ `int4_lm_head.cu` | 边解边算不落显存，跑出 **670–982 GB/s** |
+| **3. KV 显存** | `l5_kv_runtime.py`（`torch.cat` 连续拼接） | `src/cache/kv_pool.zig`（16 字/页 FP8 KV）+ `paged_decode.cu` | 单卡塞 **145K tokens**，双卡 **312K** |
+| **4. 发射开销** | 第 23 课撞墙：Python 逐层发射 Kernel | `src/model/cuda_graphs.zig`（预录 76 图 + 设备端 `pos_dev`） | 核发射 **797 次 → 6 次（-99.1%）** |
+| **5. 投机加速** | 每步只解 1 个 Token | `src/sampling/adaptive_mtp.zig`（MLE 在线调 `draft=1..5`） | 中文 **+43.3%**，35B MoE 达 **237 tok/s** |
+| **6. 并发调度** | 单请求串行 | `src/server/scheduler.zig` + `batch_policy.zig`（`--max-batch 4`） | 4 并发吞吐 **+51.6%**，`p95` **-35.4%** |
+| **7. 采样管线** | `l5_kv_runtime.py`（`Temp → Top-K → Top-P`） | `src/sampling/sampler.zig`（含 `min_p` + 无损投机拒绝采样） | 零 Python 循环，贪心/采样全无损 |
+| **8. 前缀缓存** | 单次终端 UTF-8 流式打印 | `src/cache/salt/`（`VRAM ↔ RAM ↔ NVMe` 三级）+ `http.zig` | 多轮命中 **99.65%**（Prefill **13.7× 提速**） |
+
+> **极佳的工程延续性**：`ORLM` 与 `01model` 遵循同一套「纯数据结构 + 自由函数、0 `class`、文件控行」哲学，读完本课程 24 课后可直接无障碍阅读 `ORLM` 源码！
 
 ---
 
-## 四、深入读懂三大生产杀手锏（用小白语言讲透底层原理）
+## 四、训练 → ORLM 上线：交接 4 件套与真实运行速查
 
-### 1. PagedAttention（`kv_pool.zig` + `paged_decode.cu`）：给 KV-Cache 装上「操作系统分页表」
-- **教学版痛点**：你不知道用户最终会生成 20 个字还是 4000 个字。按最大长度连续预分配显存浪费惊人；按步 `torch.cat` 又会频繁申请拷贝、留下满地碎块。
-- **ORLM 做法**：把 GPU 空闲显存预先切成固定大小的物理页（**每页 16 个 Token**，并用 **FP8 E4M3** 把每页体积再砍一半），用 `free_stack` 栈 $O(1)$ 分配/归还；每个请求只维护一张极小的逻辑页表 `page_table[logical_page] -> physical_page`！
-- **更狠的硬件协同（`paged_decode.cu`）**：6 个 Warp 协作一次性把整页 16 个 Token 的 FP8 KV 通过 **512 字节片上 Shared Memory 查表**解压到 `s_k / s_v`，让同组 GQA 的 6 个头 × 4 个 MTP 候选词**一次读取复用 24 次**！
+### 1. 交接必验 4 件套（训练组交棒给推理组前逐条打钩）
+1. **权重与指纹**：多 shard `safetensors`（或 `GGUF`）+ `SHA-256`（第 22 课），杜绝 `.pt`；
+2. **结构配置**：`config.json` 写死层数、Q/KV 头数（GQA）、`rope_theta`、`rms_norm_eps`、`vocab_size`；
+3. **分词与控制符**：`tokenizer.json` 与 `<eos> / <think> / <tool>` 特殊 ID 跟 SFT/GRPO 训练期 **100% 一致**；
+4. **跨引擎黄金对拍**：拿第 22 课 `manifest.json` 的 `reference_check` 向量在 `ORLM` 里跑首条贪心校验，逐字一致才准放行！
 
-### 2. CUDA Graph + 设备端参数化（`cuda_graphs.zig`）：把 797 道菜谱录成 1 键宏
-- 常规执行时，每生成一个 Token，CPU 都要按顺序喊 797 次 CUDA 驱动“发射 RMSNorm…发射 GEMV…发射 RoPE…”。
-- **ORLM 做法**：在服务启动时用 `warmupGraphs()` 把整段前向流水线预先“录屏”成静态 CUDA Graph（Qwen4 共 76 张图，仅耗时 `168 ms`）；同时把每步唯一会变动的 `pos`、`kv_len` 放进 GPU 显存上的整型变量 `pos_dev / kv_len_dev`，重放前只改写这几个整数，然后 **1 次 `cudaGraphLaunch`** 轰完整个阶段，把 797 次发射压成 **6 次（-99.1%）**！
-
-### 3. Adaptive MTP 投机解码（`adaptive_mtp.zig`）：先让轻量草稿猜 5 步，主模型 1 步全批改
-- Decode 之所以慢，是因为搬运 30B 权重只算 1 个词（`M=1`）和同时算 6 个词（`M=6`）的耗时几乎一样（V100 上 `17.5 ms` vs `23.4 ms`）！
-- **ORLM 做法**：用极快的草稿头（`int4_lm_head.cu` 仅耗时 `344 µs`）先连猜 $d$ 个词，再把这 $1 + d$ 个词拼成一个微批次交主模型 **1 次前向同时批改**——猜中全收，猜错从错位处精准修正，数学上与主模型逐字自回归 **100% 同分布（零精度损失）**！
-- **Adaptive 精髓**：写代码时好猜（接受率高），控制器自动把 $d$ 拉满到 `5`；写发散中文散文时难猜，在线几何生存 MLE（`p_hat = ema_succ / ema_trials`）自动计算 $\max_d \frac{E[\text{tokens}(\hat{p}, d)]}{\text{cost}(d)}$，动态把 $d$ 收窄到 `2~3` 省下无效草稿算力，实测中文推理反超固定 `d=5` 高达 **+43.3%**！
-
----
-
-## 五、训练 → ORLM 推理上线：端到端工程交接与运行速查
-
-### 1. 交接检查清单（训练工程师交给推理框架前必验 4 项）
-1. **权重格式与安全**：导出标准多 shard `safetensors`（或 `GGUF`）+ `SHA-256`；确保所有敏感头（如 `lm_head`）精度与配置一致；
-2. **结构元数据齐全**：`config.json` 明确写出 `num_hidden_layers`、`num_attention_heads`、`num_key_value_heads`、`rope_theta`、`rms_norm_eps`、`vocab_size`；
-3. **Tokenizer 与模板对齐**：`tokenizer.json` + 特殊控制符 ID（`<eos>`, `<think>`, `<tool>`）与训练 SFT/GRPO 阶段 **100% 一致**；
-4. **跨引擎数值对拍**：用第 22 课生成的 `reference_check` 黄金向量做首条跨框架验收——在 `ORLM` 里跑 `orlm verify` 贪心生成，验证与 PyTorch 参考实现逐 Token 一致！
-
-### 2. ORLM 真实构建、启动与 12 门禁巡检命令
+### 2. ORLM 构建、上线与 12 门禁自动化巡检命令
 ```bash
-# 1. 在无 GPU 机器上秒跑 Zig 纯 CPU 单元测试（分词、模板、采样器、Adaptive MTP、分页策略）
+# 1. 无 GPU 机器秒跑纯 CPU 单元测试（分词、模板、采样器、Adaptive MTP、分页策略）
 zig build test -Dcpu_only=true
 
-# 2. 在 V100 GPU 主机上编译自定义 CUDA 核 + ReleaseFast 原生引擎
+# 2. V100 主机编译自定义 CUDA 核 + ReleaseFast 原生引擎
 make -C cuda -j8 && zig build -Doptimize=ReleaseFast
 
-# 3. 启动生产级推理服务（2 卡流水线并行 + MTP-5 + CUDA Graph + Continuous Batching + 三级前缀缓存）
+# 3. 启动生产推理服务（双卡流水线 + Adaptive MTP-5 + CUDA Graph + 4并发 + 三级前缀缓存）
 ./zig-out/bin/orlm serve \
   -m /opt/models/Qwen4-35B-A3B-FP8 \
   --gpus 0,1 --host 0.0.0.0 --port 9001 \
@@ -125,22 +130,22 @@ make -C cuda -j8 && zig build -Doptimize=ReleaseFast
   --mtp-draft 5 --adaptive-mtp --cuda-graph --max-batch 4 \
   --spill-dir /opt/orlm/spill/qwen4
 
-# 4. 发起带 cache_salt 多轮复用的 OpenAI 兼容流式请求
+# 4. 发起带 cache_salt 多轮复用的 OpenAI 兼容流式对话
 curl --noproxy '*' http://127.0.0.1:9001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"Qwen4-35B-A3B-FP8","cache_salt":"lesson-demo-1","stream":true,"messages":[{"role":"user","content":"用三句话解释 PagedAttention"}]}'
 
-# 5. 运行 12 门禁自动化巡检（健康度 / 准确度+SSE / 5.8K 长文大海捞针 / 前缀命中 / 4并发压测 / Prometheus 指标）
+# 5. 运行 12 门禁巡检（健康度 / 准确度+SSE / 5.8K 大海捞针 / 前缀命中 / 4并发压测 / Prometheus）
 python3 scripts/orlm_patrol.py --endpoints http://127.0.0.1:9001 --concurrency 4
 ```
 
 ---
 
-## 六、本课自测题
+## 五、本课自测题
 
-1. **架构题**：在第 23 课中，为什么我们在 V100 GPU 上跑 Python 版小模型 KV-Cache 时发现加速比不明显，而 `ORLM` 用了哪项技术把每步 Kernel 发射削减了 `99.1%`？
-   - *参考要点*：小模型单步 Decode 被 Python/CUDA 逐核发射延迟（Launch Overhead）主导；`ORLM` 通过 `cuda_graphs.zig` 启动预捕获静态计算图，并把每步变动的 `pos / kv_len` 改成 GPU 设备端参数（`pos_dev / kv_len_dev`），把 ~797 次核发射合并成 6 次图重放。
-2. **算法题**：既然 MTP 投机解码需要一个额外草稿头去“猜词”，为什么说它在 `temperature = 0`（贪心）和 `temperature > 0`（随机采样）下都是**数学严格无损**的？
-   - *参考要点*：主模型一次前向会算出每个位置的精确目标分布 $P_{\text{target}}$；贪心时逐位比对 `argmax(P_target) == draft_tok`，首个不符处直接替换为主模型词；采样时执行标准投机拒绝采样（`min(1, P_target / P_draft)` 接受，拒绝时从归一化残差分布 `max(0, P_target - P_draft)` 重采样），最终联合分布严格等于 $P_{\text{target}}$。
-3. **系统题**：假设在线服务遇到 4 个用户同时提问，且其中 1 位老用户的 8K 上下文刚被挤出 GPU 显存，请说出 `ORLM` 里分别靠哪两大机制同时保住高吞吐与低首字延迟？
-   - *参考要点*：① **Iteration-Level Continuous Batching**（`scheduler.zig`）让 4 个请求在 Decode 阶段共享 1.0× 权重 HBM2 读取带宽，吞吐提升 +51.6%；② **三级 `cache_salt` 卸载**（`src/cache/salt/`）在换出时将 8K KV/循环状态落入锁页主存（Pinned Host RAM），老用户回来时 `< 200 ms` DMA 恢复实现 99.65% 前缀命中，免去 8 秒冷 Prefill！
+1. **物理算账题**：V100 显存带宽 `900 GB/s`、FP16 算力 `125 TFLOPS`，为什么说单人 Decode 搬一次 `3 GB` 权重算 `1` 个字时，GPU `98.5%` 的时间都在发呆？
+   - *参考要点*：搬运 3 GB 权重耗时 `3 ÷ 900 ≈ 3.3 ms`，而算 1 个字（`6 GFLOP`）只需 `0.048 ms`；算力几乎闲置，真正瓶颈是显存带宽，因此“一次搬运顺便多算几词（MTP 纵向拼车 / Continuous Batching 横向拼车）”收益巨大。
+2. **算术题**：为什么 Adaptive MTP 在遇到难猜的中文散文（单字命中率 `p = 0.40`）时，把猜词数从 `5` 缩到 `2` 反而比猜 `5` 步快 `+43.3%`？
+   - *参考要点*：当 `p = 0.40` 时，连中 4 字的概率仅 `0.4⁴ = 2.5%`、连中 5 字仅 `1%`，多猜第 3~5 步几乎不可能被主模型接受，却白白拉长草稿与验证耗时；自动收缩到 `d = 2` 砍掉无效做功，单位时间产出的有效字数大幅反超。
+3. **系统题**：4 位用户并发提问，且其中 1 位老用户的 8K 对话刚被换出显存，`ORLM` 靠哪两招同时保住高吞吐与低首字延迟？
+   - *参考要点*：① **Continuous Batching** 让 4 路并发共享 1.0× 权重读取带宽（吞吐 `+51.6%`）；② **三级 `cache_salt` 卸载**把 8K 历史 KV 暂存锁页内存，老用户回来时 `< 200 ms` DMA 恢复实现 `99.65%` 命中，免去重算整段 8K Prefill！
