@@ -22,10 +22,11 @@
 | 15 | [15_qa.md](15_qa.md) | [15_lora_from_scratch.md](../lessons/15_lora_from_scratch.md) | 已沉淀 4 问 |
 | 16 | [16_qa.md](16_qa.md) | [16_tool_use_constrained_decoding.md](../lessons/16_tool_use_constrained_decoding.md) | 待学习沉淀 |
 | 17 | [17_qa.md](17_qa.md) | [17_dpo_from_scratch.md](../lessons/17_dpo_from_scratch.md) | 已沉淀 3 问 |
-| 18 | [18_qa.md](18_qa.md) | [18_grpo_rlvr_reasoning.md](../lessons/18_grpo_rlvr_reasoning.md) | 待学习沉淀 |
-| 19 | [19_qa.md](19_qa.md) | [19_reward_hacking_lab2.md](../lessons/19_reward_hacking_lab2.md) | 待学习沉淀 |
-| 20 | [20_qa.md](20_qa.md) | [20_counterfactual_anti_shortcut.md](../lessons/20_counterfactual_anti_shortcut.md) | 待学习沉淀 |
-| 21 | [21_qa.md](21_qa.md) | [21_gpu_memory_and_checkpointing.md](../lessons/21_gpu_memory_and_checkpointing.md) | 待学习沉淀 |
-| 22 | [22_qa.md](22_qa.md) | [22_safetensors_and_quantization.md](../lessons/22_safetensors_and_quantization.md) | 待学习沉淀 |
-| 23 | [23_qa.md](23_qa.md) | [23_kv_cache_and_sampling_cli.md](../lessons/23_kv_cache_and_sampling_cli.md) | 待学习沉淀 |
-| 24 | [24_qa.md](24_qa.md) | [24_capstone_and_reproduce.md](../lessons/24_capstone_and_reproduce.md) | 待学习沉淀 |
+| 18 | [18_qa.md](18_qa.md) | [18_grpo_rlvr_reasoning.md](../lessons/18_grpo_rlvr_reasoning.md) | 已沉淀 3 问 |
+| 19 | [19_qa.md](19_qa.md) | [19_reward_hacking_lab2.md](../lessons/19_reward_hacking_lab2.md) | 已沉淀 2 问 |
+| 20 | [20_qa.md](20_qa.md) | [20_counterfactual_anti_shortcut.md](../lessons/20_counterfactual_anti_shortcut.md) | 已沉淀 2 问 |
+| 21 | [21_qa.md](21_qa.md) | [21_gpu_memory_and_checkpointing.md](../lessons/21_gpu_memory_and_checkpointing.md) | 已沉淀 2 问 |
+| 22 | [22_qa.md](22_qa.md) | [22_safetensors_and_quantization.md](../lessons/22_safetensors_and_quantization.md) | 已沉淀 2 问 |
+| 23 | [23_qa.md](23_qa.md) | [23_kv_cache_and_sampling_cli.md](../lessons/23_kv_cache_and_sampling_cli.md) | 已沉淀 2 问 |
+| 24 | [24_qa.md](24_qa.md) | [24_capstone_and_reproduce.md](../lessons/24_capstone_and_reproduce.md) | 已沉淀 2 问 |
+| L6 | [25_l6_orlm_qa.md](25_l6_orlm_qa.md) | [07_L6_orlm_inference_engine.md](../07_L6_orlm_inference_engine.md) | 已沉淀 2 问 |
