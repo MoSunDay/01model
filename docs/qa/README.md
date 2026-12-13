@@ -10,7 +10,7 @@
 | 03 | [03_qa.md](03_qa.md) | [03_mini_autograd.md](../lessons/03_mini_autograd.md) | 已沉淀 6 问 |
 | 04 | [04_qa.md](04_qa.md) | [04_lr_schedule_and_adamw.md](../lessons/04_lr_schedule_and_adamw.md) | 已沉淀 6 问 |
 | 05 | [05_qa.md](05_qa.md) | [05_bpe_tokenizer.md](../lessons/05_bpe_tokenizer.md) | 已沉淀 1 问 |
-| 06 | [06_qa.md](06_qa.md) | [06_causal_attention_and_rope.md](../lessons/06_causal_attention_and_rope.md) | 待学习沉淀 |
+| 06 | [06_qa.md](06_qa.md) | [06_causal_attention_and_rope.md](../lessons/06_causal_attention_and_rope.md) | 已沉淀 6 问 |
 | 07 | [07_qa.md](07_qa.md) | [07_assemble_mini_gpt.md](../lessons/07_assemble_mini_gpt.md) | 待学习沉淀 |
 | 08 | [08_qa.md](08_qa.md) | [08_crash_debug_lab1.md](../lessons/08_crash_debug_lab1.md) | 待学习沉淀 |
 | 09 | [09_qa.md](09_qa.md) | [09_eval_first_harness.md](../lessons/09_eval_first_harness.md) | 待学习沉淀 |
