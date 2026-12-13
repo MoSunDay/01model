@@ -21,7 +21,7 @@
 | 14 | [14_qa.md](14_qa.md) | [14_sft_and_hallucination_lab.md](../lessons/14_sft_and_hallucination_lab.md) | 已沉淀 3 问 |
 | 15 | [15_qa.md](15_qa.md) | [15_lora_from_scratch.md](../lessons/15_lora_from_scratch.md) | 已沉淀 4 问 |
 | 16 | [16_qa.md](16_qa.md) | [16_tool_use_constrained_decoding.md](../lessons/16_tool_use_constrained_decoding.md) | 待学习沉淀 |
-| 17 | [17_qa.md](17_qa.md) | [17_dpo_from_scratch.md](../lessons/17_dpo_from_scratch.md) | 待学习沉淀 |
+| 17 | [17_qa.md](17_qa.md) | [17_dpo_from_scratch.md](../lessons/17_dpo_from_scratch.md) | 已沉淀 3 问 |
 | 18 | [18_qa.md](18_qa.md) | [18_grpo_rlvr_reasoning.md](../lessons/18_grpo_rlvr_reasoning.md) | 待学习沉淀 |
 | 19 | [19_qa.md](19_qa.md) | [19_reward_hacking_lab2.md](../lessons/19_reward_hacking_lab2.md) | 待学习沉淀 |
 | 20 | [20_qa.md](20_qa.md) | [20_counterfactual_anti_shortcut.md](../lessons/20_counterfactual_anti_shortcut.md) | 待学习沉淀 |
