@@ -1,4 +1,4 @@
-# 第四课（L3）· 监督微调（SFT）、手写 LoRA 与工具调用（TODO #13 – #16）
+# 第四课（L3）· 监督微调（SFT）、手写 LoRA 与工具调用（第 13 – 16 课）
 
 > **本课目标**：把 L2 预训练出来的“续写机”改造成听得懂指令、守格式、能安全调用工具的助手；同时亲手完成**“硬灌未知知识诱发幻觉”警示实验**与**零黑盒手写 LoRA 低秩微调**。
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ---
 
-## 二、TODO #13 · 指令模板与 Loss Masking 实现细节
+## 二、第 13 课 · 指令模板与 Loss Masking 实现细节
 
 ### 1. 为什么不能对整个序列算 Loss？
 假设样本是 `<user>计算 17 + 25</user><assistant>42<eos>`：
@@ -64,7 +64,7 @@ def encode_sft_example(prompt_ids, response_ids, eos_id, max_len):
 
 ---
 
-## 三、TODO #14 · 全参 SFT 与「硬灌知识诱发幻觉」警示实验
+## 三、第 14 课 · 全参 SFT 与「硬灌知识诱发幻觉」警示实验
 
 ### 1. 全参 SFT 超参铁律
 - **学习率**：通常是预训练峰值学习率的 **`1/5 ~ 1/10`**（如 `1e-4 ~ 3e-4`），过大会冲毁预训练阶段辛苦学到的语言分布（灾难性遗忘）；
@@ -78,7 +78,7 @@ def encode_sft_example(prompt_ids, response_ids, eos_id, max_len):
 
 ---
 
-## 四、TODO #15 · 零黑盒手写 LoRA 低秩适配器实现细节
+## 四、第 15 课 · 零黑盒手写 LoRA 低秩适配器实现细节
 
 ### 1. 数学本质与为什么几乎不占额外显存
 对于线性层原始冻结权重 $W_0 \in \mathbb{R}^{D_{\text{in}} \times D_{\text{out}}}$，LoRA 冻结 $W_0$（`requires_grad=False`，**省掉 100% 主权重的梯度 + AdamW 的 `m` 和 `v`**），只旁挂两个极瘦矩阵：
@@ -108,7 +108,7 @@ def merge_lora_weight(w_frozen, lora_pair, alpha):
 
 ---
 
-## 五、TODO #16 · 结构化工具调用与约束解码实现细节
+## 五、第 16 课 · 结构化工具调用与约束解码实现细节
 
 ### 1. 控制 Token 契约与 Agent 单轮闭环
 在词表末尾注册 6 个原子控制 Token（不可被 BPE 拆碎）：`<tool>`、`</tool>`、`<result>`、`</result>`、`<answer>`、`</answer>`：

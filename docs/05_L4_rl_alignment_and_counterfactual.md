@@ -1,4 +1,4 @@
-# 第五课（L4）· 强化学习对齐（DPO / GRPO）与反事实检验（TODO #17 – #20）
+# 第五课（L4）· 强化学习对齐（DPO / GRPO）与反事实检验（第 17 – 20 课）
 
 > **本课目标**：回答“为什么 SFT 永远受限于模仿老师的天花板”，亲手用纯函数实现 **DPO 偏好对齐**与前沿推理模型核心 **GRPO / RLVR（可验证奖励强化学习）**；通过故意撤掉 KL 锚点复现 **Reward Hacking 崩坏**，并用 **反事实规则翻转实验**彻底区分“真推理”与“背统计捷径”。
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ---
 
-## 二、TODO #17 · 零黑盒手写 DPO 偏好对齐实现细节
+## 二、第 17 课 · 零黑盒手写 DPO 偏好对齐实现细节
 
 ### 1. 核心公式直觉
 给定同一提问 `x`，一个好回答 $y_w$（chosen）和一个差回答 $y_l$（rejected），再保留一份**永久冻结的 SFT 底座 $\pi_{\text{ref}}$**。先分别计算策略与参考模型在回答区上的对数概率之和 $\log \pi_\theta(y \mid x) = \sum_{t \in \text{resp}} \log P_\theta(y_t \mid x, y_{<t})$：
@@ -68,7 +68,7 @@ def dpo_loss(pol_w, pol_l, ref_w, ref_l, beta=0.1):
 
 ---
 
-## 三、TODO #18 · 可验证奖励强化学习（GRPO / RLVR）实现细节
+## 三、第 18 课 · 可验证奖励强化学习（GRPO / RLVR）实现细节
 
 ### 1. 为什么 GRPO 成为推理模型训练主流？
 传统 PPO 需要额外养一个和策略模型一样大的 Critic 价值网络（显存翻倍、极难调稳）；**GRPO（Group Relative Policy Optimization）砍掉了 Critic 网络**，用“同一道题一次采 $G$ 个回答互相比较”作为动态基线！
@@ -97,7 +97,7 @@ def grpo_clipped_kl_loss(new_lp, old_lp, ref_lp, adv, valid_mask, eps_clip=0.2, 
 
 ---
 
-## 四、TODO #19 · 「防作弊排雷实验 2」：Reward Hacking 与双门禁
+## 四、第 19 课 · 「防作弊排雷实验 2」：Reward Hacking 与双门禁
 
 1. **可控复现崩坏**：人为设计一个有缺陷的代理奖励 `r_hack = r_correct + 0.01 * min(len(resp), 200) + 0.3 * ("因此" in resp)`，同时把 `kl_beta = 0.0`：
    - 不到 100 步，代理奖励曲线漂亮飙升，但打开生成文本一看：模型学会了狂刷“因此因此因此……”凑满 200 字，真实解题准确率与语言流畅度断崖崩盘！
@@ -107,7 +107,7 @@ def grpo_clipped_kl_loss(new_lp, old_lp, ref_lp, adv, valid_mask, eps_clip=0.2, 
 
 ---
 
-## 五、TODO #20 · 反事实与无关扰动实验：戳破「假聪明」
+## 五、第 20 课 · 反事实与无关扰动实验：戳破「假聪明」
 
 ### 1. 怎么识破模型是在“背统计捷径”还是“真看懂规则在推理”？
 构造**同题三元组**（借鉴 DynaReason 实证方法）：

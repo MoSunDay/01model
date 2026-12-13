@@ -1,4 +1,4 @@
-# 第三课（L2）· 评测先行、数据工程与预训练（TODO #09 – #12）
+# 第三课（L2）· 评测先行、数据工程与预训练（第 09 – 12 课）
 
 > **本课目标**：建立「Eval-First + Data-Centric」专业训练观——**先立不可作弊的评测标尺，再洗数据，最后才跑预训练**。亲手完成单卡完整 Pre-training（含混合精度、梯度累积与确定性断点续训），并用受控消融画出自己的迷你 Scaling Law。
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ---
 
-## 二、TODO #09 · Eval-First 离线评测与故障注入实现细节
+## 二、第 09 课 · Eval-First 离线评测与故障注入实现细节
 
 ### 1. 为什么必须“先写评测再写训练”？
 没有防作弊标尺就开训，就像闭着眼睛开车。好的离线 Eval Harness（`zero2hero/l2_eval_harness.py`）必须同时测 4 件事：
@@ -53,7 +53,7 @@ flowchart LR
 
 ---
 
-## 三、TODO #10 · 数据清洗、去重与 Packing 实现细节
+## 三、第 10 课 · 数据清洗、去重与 Packing 实现细节
 
 ### 1. 最小可用数据清洗流水线（纯函数生成器）
 1. **基础清洗**：规范化 Unicode（NFKC）、剔除控制字符、过滤长度过短（`< 32 chars`）或非目标字符比例过高的垃圾行；
@@ -77,7 +77,7 @@ flowchart LR
 
 ---
 
-## 四、TODO #11 · 完整预训练循环的四大工程标配
+## 四、第 11 课 · 完整预训练循环的四大工程标配
 
 ### 1. 混合精度（AMP）避坑细节
 - **BF16（A100 / RTX 30+/40+ 首选）**：指数位与 FP32 同宽（8 bit），几乎不会下溢，**无需 `GradScaler`**；
@@ -112,7 +112,7 @@ opt.zero_grad(set_to_none=True)  # set_to_none=True 比清零更省显存带宽
 
 ---
 
-## 五、TODO #12 · 迷你 Scaling Laws 与受控消融实现细节
+## 五、第 12 课 · 迷你 Scaling Laws 与受控消融实现细节
 
 1. **近似训练计算量公式**：密集 Transformer 单步前向+反向计算量约为：
    $$C \approx 6 \cdot N_{\text{non-emb}} \cdot D_{\text{tokens}} \text{ FLOPs}$$

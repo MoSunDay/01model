@@ -1,6 +1,6 @@
 # 第 13 课 · 指令微调对话模板与 `-100` Loss Masking 精讲
 
-> **所属阶段**：L3 · 监督微调（SFT）与高效微调（LoRA）| **对应看板 TODO**：`#13`（`pt-01M9PMDTD7CJSSP4Z0QAT658W4`）
+> **所属阶段**：L3 · 监督微调（SFT）与高效微调（LoRA）
 > **课堂学习笔记（Q&A）**：[13_qa.md](../qa/13_qa.md)（本课提问与大白话答疑沉淀）
 > **学完你能带走**：① 用逐 Token 对齐表彻底吃透 `mask_until = len(prompt) - 1` 的 1-bit 偏移陷阱；② 写出支持单轮与多轮对话的纯函数 SFT 编码与 Batch Padding 打包器；③ 通过对照实验看清不加 Loss Masking 时模型“复读问题/停不下来”的真实根因。
 
