@@ -7,7 +7,7 @@
 | 01 | [01_qa.md](01_qa.md) | [01_env_and_three_myths.md](../lessons/01_env_and_three_myths.md) | 已沉淀 11 问 |
 | 02 | [02_qa.md](02_qa.md) | [02_four_step_heartbeat.md](../lessons/02_four_step_heartbeat.md) | 已沉淀 4 问 |
 | 03 | [03_qa.md](03_qa.md) | [03_mini_autograd.md](../lessons/03_mini_autograd.md) | 已沉淀 6 问 |
-| 04 | [04_qa.md](04_qa.md) | [04_lr_schedule_and_adamw.md](../lessons/04_lr_schedule_and_adamw.md) | 待学习沉淀 |
+| 04 | [04_qa.md](04_qa.md) | [04_lr_schedule_and_adamw.md](../lessons/04_lr_schedule_and_adamw.md) | 已沉淀 6 问 |
 | 05 | [05_qa.md](05_qa.md) | [05_bpe_tokenizer.md](../lessons/05_bpe_tokenizer.md) | 待学习沉淀 |
 | 06 | [06_qa.md](06_qa.md) | [06_causal_attention_and_rope.md](../lessons/06_causal_attention_and_rope.md) | 待学习沉淀 |
 | 07 | [07_qa.md](07_qa.md) | [07_assemble_mini_gpt.md](../lessons/07_assemble_mini_gpt.md) | 待学习沉淀 |
