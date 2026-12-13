@@ -1,0 +1,15 @@
+{
+  "todo": 14,
+  "device": "cuda",
+  "force_feed_sft_hallucination": {
+    "known_acc": 1.0,
+    "unseen_unknown_abstain_rate": 0.0,
+    "unseen_unknown_hallucination_rate": 1.0
+  },
+  "honest_abstention_sft": {
+    "known_acc": 1.0,
+    "unseen_unknown_abstain_rate": 1.0,
+    "unseen_unknown_hallucination_rate": 0.0
+  },
+  "passed": true
+}

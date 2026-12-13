@@ -1,0 +1,30 @@
+{
+  "todo": 3,
+  "diamond_dag_grad_check": {
+    "analytic_grads": [
+      -0.73378444,
+      1.0797737,
+      1.4078382
+    ],
+    "numeric_grads": [
+      -0.73378444,
+      1.0797737,
+      1.4078382
+    ],
+    "max_abs_diff": 3.817191007726706e-11,
+    "passed": true
+  },
+  "xor_tape_training": {
+    "init_loss": 0.881754,
+    "final_loss": 0.000417,
+    "xor_acc": 1.0,
+    "preds": [
+      0.01,
+      0.9769,
+      0.9853,
+      0.026
+    ],
+    "passed": true
+  },
+  "passed": true
+}

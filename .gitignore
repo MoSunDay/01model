@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.DS_Store
+
+# Large binary weights / checkpoints (reproducible via scripts/run_zero2hero_capstone.sh)
+*.safetensors
+*.pt
+*.pth
+out/l2_11_pretrain_ckpt/
+out/l5_22_release_bundle/

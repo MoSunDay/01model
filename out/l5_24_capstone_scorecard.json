@@ -1,0 +1,99 @@
+{
+  "todo": 24,
+  "project": "LLM-Zero2Hero",
+  "generated_at_utc": "2026-12-13T04:01:09.732069+00:00",
+  "verdict": "PASS (11/11)",
+  "passed": true,
+  "raw_metrics": {
+    "bpe_roundtrip_acc": 1.0,
+    "eval_leak_rate": 0.0,
+    "resume_max_loss_diff": 0.0,
+    "fsm_syntax_valid_rate": 1.0,
+    "grpo_over_sft_gain": 0.25,
+    "cf_over_sft_gain": 0.9609,
+    "irr_flip_rate": 0.0,
+    "tamper_1byte_rejected": true,
+    "quant_max_logit_err": 0.034225,
+    "kv_parity_max_diff": 6.258487701416016e-07,
+    "kv_speedup_ratio": 2.132
+  },
+  "gate_details": [
+    {
+      "metric": "bpe_roundtrip_acc",
+      "actual": 1.0,
+      "op": "ge",
+      "target": 1.0,
+      "passed": true
+    },
+    {
+      "metric": "eval_leak_rate",
+      "actual": 0.0,
+      "op": "le",
+      "target": 0.0,
+      "passed": true
+    },
+    {
+      "metric": "resume_max_loss_diff",
+      "actual": 0.0,
+      "op": "lt",
+      "target": 1e-05,
+      "passed": true
+    },
+    {
+      "metric": "fsm_syntax_valid_rate",
+      "actual": 1.0,
+      "op": "ge",
+      "target": 1.0,
+      "passed": true
+    },
+    {
+      "metric": "grpo_over_sft_gain",
+      "actual": 0.25,
+      "op": "ge",
+      "target": 0.1,
+      "passed": true
+    },
+    {
+      "metric": "cf_over_sft_gain",
+      "actual": 0.9609,
+      "op": "ge",
+      "target": 0.2,
+      "passed": true
+    },
+    {
+      "metric": "irr_flip_rate",
+      "actual": 0.0,
+      "op": "lt",
+      "target": 0.01,
+      "passed": true
+    },
+    {
+      "metric": "tamper_1byte_rejected",
+      "actual": true,
+      "op": "eq",
+      "target": true,
+      "passed": true
+    },
+    {
+      "metric": "quant_max_logit_err",
+      "actual": 0.034225,
+      "op": "lt",
+      "target": 0.05,
+      "passed": true
+    },
+    {
+      "metric": "kv_parity_max_diff",
+      "actual": 6.258487701416016e-07,
+      "op": "lt",
+      "target": 0.0001,
+      "passed": true
+    },
+    {
+      "metric": "kv_speedup_ratio",
+      "actual": 2.132,
+      "op": "ge",
+      "target": 2.0,
+      "passed": true
+    }
+  ]
+}

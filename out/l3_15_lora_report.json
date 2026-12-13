@@ -1,0 +1,33 @@
+{
+  "todo": 15,
+  "device": "cuda",
+  "base_total_params": 896384,
+  "base_init_val_loss": 1.89807,
+  "rank_ablation": [
+    {
+      "rank": 2,
+      "trainable_params": 12032,
+      "trainable_ratio": 0.0134,
+      "zero_init_diff": 0.0,
+      "merge_parity_diff": 0.0,
+      "val_loss": 0.6526
+    },
+    {
+      "rank": 4,
+      "trainable_params": 24064,
+      "trainable_ratio": 0.0268,
+      "zero_init_diff": 0.0,
+      "merge_parity_diff": 0.0,
+      "val_loss": 0.59399
+    },
+    {
+      "rank": 8,
+      "trainable_params": 48128,
+      "trainable_ratio": 0.0537,
+      "zero_init_diff": 0.0,
+      "merge_parity_diff": 0.0,
+      "val_loss": 0.64755
+    }
+  ],
+  "passed": true
+}

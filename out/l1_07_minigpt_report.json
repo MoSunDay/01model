@@ -1,0 +1,13 @@
+{
+  "todo": 7,
+  "device": "cuda",
+  "preset_param_counts": {
+    "tiny": 902528,
+    "mini": 5082752,
+    "small": 14556544
+  },
+  "expected_init_loss_lnV": 4.852,
+  "actual_init_loss": 4.8765,
+  "overfit_70steps_loss": 0.00101,
+  "passed": true
+}

@@ -1,0 +1,32 @@
+{
+  "todo": 5,
+  "char_roundtrip_ok": true,
+  "bpe_roundtrip_100pct": true,
+  "vocab_comparisons": [
+    {
+      "target_vocab": 290,
+      "actual_vocab": 290,
+      "raw_bytes": 405,
+      "encoded_tokens": 245,
+      "compression_ratio": 1.653,
+      "roundtrip_acc": 1.0
+    },
+    {
+      "target_vocab": 360,
+      "actual_vocab": 360,
+      "raw_bytes": 405,
+      "encoded_tokens": 164,
+      "compression_ratio": 2.47,
+      "roundtrip_acc": 1.0
+    },
+    {
+      "target_vocab": 460,
+      "actual_vocab": 460,
+      "raw_bytes": 405,
+      "encoded_tokens": 64,
+      "compression_ratio": 6.328,
+      "roundtrip_acc": 1.0
+    }
+  ],
+  "passed": true
+}

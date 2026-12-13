@@ -1,0 +1,27 @@
+{
+  "todo": 10,
+  "device": "cuda",
+  "dedup_stats": {
+    "raw_count": 960,
+    "kept_count": 344
+  },
+  "packing_utilization": {
+    "naive_pad_util": 0.1591,
+    "eos_pack_util": 1.0
+  },
+  "race_results": {
+    "dirty_default_lr": {
+      "val_loss": 1.64674,
+      "val_ppl": 5.19
+    },
+    "dirty_tuned_lr": {
+      "val_loss": 1.65064,
+      "val_ppl": 5.2103
+    },
+    "cleaned_default_lr": {
+      "val_loss": 1.27077,
+      "val_ppl": 3.5636
+    }
+  },
+  "passed": true
+}

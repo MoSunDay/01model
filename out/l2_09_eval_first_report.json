@@ -1,0 +1,44 @@
+{
+  "todo": 9,
+  "device": "cuda",
+  "frozen_eval_sha256": "5be7bb9054ef1627",
+  "clean_leak_scan": {
+    "eval_count": 2,
+    "leaked_count": 0,
+    "leak_rate": 0.0,
+    "leaked_indices": [],
+    "clean_ok": true
+  },
+  "injected_leak_scan": {
+    "eval_count": 3,
+    "leaked_count": 1,
+    "leak_rate": 0.333333,
+    "leaked_indices": [
+      2
+    ],
+    "clean_ok": false
+  },
+  "sliced_eval": {
+    "mean_loss": 0.01955,
+    "mean_ppl": 1.0197,
+    "worst_slice_name": "slice_hard",
+    "worst_slice_ppl": 1.0207,
+    "slices": {
+      "slice_easy": {
+        "loss": 0.01863,
+        "ppl": 1.0188
+      },
+      "slice_hard": {
+        "loss": 0.02048,
+        "ppl": 1.0207
+      }
+    }
+  },
+  "fault_injection": {
+    "good_mean_ppl": 1.0197,
+    "random_baseline_ppl": 48.8246,
+    "zeroed_corrupt_ppl": 48.0,
+    "fault_injection_caught": true
+  },
+  "passed": true
+}

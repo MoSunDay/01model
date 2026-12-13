@@ -1,0 +1,32 @@
+{
+  "todo": 21,
+  "device": "cuda",
+  "est_1b_full_amp": {
+    "weights_gb": 5.5879,
+    "grads_gb": 3.7253,
+    "optim_gb": 7.4506,
+    "activations_gb": 9.0,
+    "total_gb": 25.7638
+  },
+  "est_1b_lora_ckpt": {
+    "weights_gb": 1.9372,
+    "grads_gb": 0.0745,
+    "optim_gb": 0.149,
+    "activations_gb": 1.125,
+    "total_gb": 3.2857
+  },
+  "est_1b_kv_cache_gb_b4_t4096": 3.0,
+  "live_checkpointing_bench": {
+    "model_params": 6624000,
+    "std_peak_delta_mb": 281.3,
+    "ckpt_peak_delta_mb": 86.16,
+    "vram_saving_ratio": 0.6937,
+    "std_ms": 60.55,
+    "ckpt_ms": 725.59,
+    "loss_diff": 0.0,
+    "max_grad_diff": 0.0,
+    "parity_ok": true,
+    "cuda_saving_ok": true
+  },
+  "passed": true
+}

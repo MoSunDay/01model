@@ -1,0 +1,32 @@
+{
+  "todo": 22,
+  "device": "cuda",
+  "tamper_1byte_rejected": true,
+  "scheme_comparison": {
+    "fp32": {
+      "artifact_bytes": 13907840,
+      "compression_ratio": 1.0,
+      "max_logit_err": 0.0,
+      "top1_match_rate": 1.0
+    },
+    "fp16": {
+      "artifact_bytes": 6960912,
+      "compression_ratio": 1.998,
+      "max_logit_err": 0.001385,
+      "top1_match_rate": 1.0
+    },
+    "int8_per_channel": {
+      "artifact_bytes": 3528984,
+      "compression_ratio": 3.941,
+      "max_logit_err": 0.053102,
+      "top1_match_rate": 1.0
+    },
+    "mixed_int8_fp16head": {
+      "artifact_bytes": 3787912,
+      "compression_ratio": 3.672,
+      "max_logit_err": 0.034225,
+      "top1_match_rate": 1.0
+    }
+  },
+  "passed": true
+}

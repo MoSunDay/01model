@@ -1,0 +1,74 @@
+{
+  "todo": 4,
+  "device": "cuda",
+  "adamw_vs_sgd": {
+    "sgd": {
+      "optimizer": "sgd",
+      "max_lr": 0.06,
+      "warmup_steps": 20,
+      "batch_size": 32,
+      "full_loss": 0.399277,
+      "max_spike": 5.301847,
+      "tail_loss_std": 0.077783
+    },
+    "adamw": {
+      "optimizer": "adamw",
+      "max_lr": 0.06,
+      "warmup_steps": 20,
+      "batch_size": 32,
+      "full_loss": 0.049632,
+      "max_spike": 3.639849,
+      "tail_loss_std": 0.021851
+    }
+  },
+  "warmup_ablation": {
+    "no_warmup": {
+      "optimizer": "adamw",
+      "max_lr": 0.18,
+      "warmup_steps": 0,
+      "batch_size": 32,
+      "full_loss": 0.023185,
+      "max_spike": 7.57335,
+      "tail_loss_std": 0.005511
+    },
+    "with_warmup": {
+      "optimizer": "adamw",
+      "max_lr": 0.18,
+      "warmup_steps": 35,
+      "batch_size": 32,
+      "full_loss": 0.016054,
+      "max_spike": 3.639849,
+      "tail_loss_std": 0.005641
+    }
+  },
+  "batch_size_ablation": {
+    "bs8": {
+      "optimizer": "adamw",
+      "max_lr": 0.02,
+      "warmup_steps": 20,
+      "batch_size": 8,
+      "full_loss": 0.367526,
+      "max_spike": 3.388909,
+      "tail_loss_std": 0.291215
+    },
+    "bs32": {
+      "optimizer": "adamw",
+      "max_lr": 0.02,
+      "warmup_steps": 20,
+      "batch_size": 32,
+      "full_loss": 0.348672,
+      "max_spike": 3.639849,
+      "tail_loss_std": 0.12867
+    },
+    "bs128": {
+      "optimizer": "adamw",
+      "max_lr": 0.02,
+      "warmup_steps": 20,
+      "batch_size": 128,
+      "full_loss": 0.320694,
+      "max_spike": 3.346383,
+      "tail_loss_std": 0.054831
+    }
+  },
+  "passed": true
+}

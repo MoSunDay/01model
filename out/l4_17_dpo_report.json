@@ -1,0 +1,40 @@
+{
+  "todo": 17,
+  "device": "cuda",
+  "sft_baseline_win_acc": 0.0,
+  "dpo_beta01_win_acc": 1.0,
+  "unseen_win_acc_gain": 1.0,
+  "beta_ablation": [
+    {
+      "loss_dpo": 0.0011581180151551962,
+      "dpo_win_acc": 1.0,
+      "reward_margin": 6.797428131103516,
+      "delta_w_mean": 0.7665382623672485,
+      "delta_l_mean": -339.1048583984375,
+      "raw_logp_win_acc": 1.0,
+      "beta": 0.02,
+      "ref_sha256_intact": true
+    },
+    {
+      "loss_dpo": 1.2178005825980165e-10,
+      "dpo_win_acc": 1.0,
+      "reward_margin": 23.163610458374023,
+      "delta_w_mean": 0.7642431259155273,
+      "delta_l_mean": -230.87185668945312,
+      "raw_logp_win_acc": 1.0,
+      "beta": 0.1,
+      "ref_sha256_intact": true
+    },
+    {
+      "loss_dpo": 5.072656916166166e-16,
+      "dpo_win_acc": 1.0,
+      "reward_margin": 41.26792907714844,
+      "delta_w_mean": 0.7678943872451782,
+      "delta_l_mean": -81.76795959472656,
+      "raw_logp_win_acc": 1.0,
+      "beta": 0.5,
+      "ref_sha256_intact": true
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,22 @@
+{
+  "todo": 8,
+  "device": "cuda",
+  "crash1_nan_explosion": {
+    "bad_exploded": true,
+    "bad_last_loss": 19490.6055,
+    "fixed_init_loss": 4.1989,
+    "fixed_final_loss": 0.0057,
+    "passed": true
+  },
+  "crash2_vanishing_grad": {
+    "plain_first_to_last_grad_ratio": 5.827822204030949e-06,
+    "residual_first_to_last_grad_ratio": 1.0221,
+    "passed": true
+  },
+  "crash3_mask_leakage": {
+    "leaky_future_mutation_diff": 0.686375,
+    "fixed_future_mutation_diff": 0.0,
+    "passed": true
+  },
+  "passed": true
+}

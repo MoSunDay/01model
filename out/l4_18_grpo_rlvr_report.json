@@ -1,0 +1,17 @@
+{
+  "todo": 18,
+  "device": "cuda",
+  "sft_baseline": {
+    "pass_at_1": 0.5833,
+    "format_rate": 1.0
+  },
+  "grpo_rlvr": {
+    "pass_at_1": 0.8333,
+    "format_rate": 0.9167
+  },
+  "pass_at_1_gain": 0.25,
+  "zero_var_skips": 625,
+  "min_k3_kl": 0.0,
+  "mean_k3_kl": 0.217106,
+  "passed": true
+}

@@ -1,0 +1,82 @@
+{
+  "todo": 12,
+  "device": "cuda",
+  "scaling_grid": [
+    {
+      "model": "S1_tiny",
+      "budget": "D_small_35steps",
+      "params": 88224,
+      "tokens_seen": 17920,
+      "val_loss": 2.32344,
+      "val_ppl": 10.2107
+    },
+    {
+      "model": "S1_tiny",
+      "budget": "D_large_90steps",
+      "params": 88224,
+      "tokens_seen": 46080,
+      "val_loss": 1.25787,
+      "val_ppl": 3.5179
+    },
+    {
+      "model": "S2_mid",
+      "budget": "D_small_35steps",
+      "params": 293160,
+      "tokens_seen": 17920,
+      "val_loss": 1.55476,
+      "val_ppl": 4.734
+    },
+    {
+      "model": "S2_mid",
+      "budget": "D_large_90steps",
+      "params": 293160,
+      "tokens_seen": 46080,
+      "val_loss": 1.26599,
+      "val_ppl": 3.5466
+    },
+    {
+      "model": "S3_large",
+      "budget": "D_small_35steps",
+      "params": 891264,
+      "tokens_seen": 17920,
+      "val_loss": 1.34358,
+      "val_ppl": 3.8328
+    },
+    {
+      "model": "S3_large",
+      "budget": "D_large_90steps",
+      "params": 891264,
+      "tokens_seen": 46080,
+      "val_loss": 1.20117,
+      "val_ppl": 3.324
+    }
+  ],
+  "single_variable_ablations": {
+    "baseline_rope_swiglu_qknorm": {
+      "params": 293160,
+      "tokens_seen": 35840,
+      "val_loss": 1.21604,
+      "val_ppl": 3.3738
+    },
+    "ablate_no_rope": {
+      "params": 293160,
+      "tokens_seen": 35840,
+      "val_loss": 1.50355,
+      "val_ppl": 4.4976
+    },
+    "ablate_gelu_instead_swiglu": {
+      "params": 239400,
+      "tokens_seen": 35840,
+      "val_loss": 1.26332,
+      "val_ppl": 3.5371
+    },
+    "ablate_no_qknorm": {
+      "params": 293040,
+      "tokens_seen": 35840,
+      "val_loss": 1.23323,
+      "val_ppl": 3.4323
+    }
+  },
+  "rope_beats_no_rope": true,
+  "passed": true
+}

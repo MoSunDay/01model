@@ -1,0 +1,15 @@
+{
+  "todo": 11,
+  "device": "cuda",
+  "param_count": 891264,
+  "init_val_ppl": 340.666,
+  "final_val_ppl": 5.185,
+  "sample_before": "算式 15 + 10 =u克水�\u001dQ�u克水Q\\Q\\Q。规则：火克金，面对金选火。5O水Q",
+  "sample_after": "算式 15 + 10 =3 = 55。规则：火克木，面对木选火。<eos>",
+  "resume_consistency": {
+    "max_loss_diff": 0.0,
+    "max_param_diff": 0.0,
+    "resume_exact_ok": true
+  },
+  "passed": true
+}

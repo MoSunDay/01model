@@ -1,0 +1,16 @@
+{
+  "todo": 13,
+  "device": "cuda",
+  "mask_boundary_ok": true,
+  "unmasked_sft": {
+    "mask_prompt": false,
+    "val_response_loss": 0.01052,
+    "val_exact_acc": 1.0
+  },
+  "masked_sft": {
+    "mask_prompt": true,
+    "val_response_loss": 0.00038,
+    "val_exact_acc": 1.0
+  },
+  "passed": true
+}

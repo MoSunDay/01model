@@ -1,0 +1,27 @@
+{
+  "todo": 23,
+  "device": "cuda",
+  "kv_parity_32steps": {
+    "steps": 32,
+    "exact_match": true,
+    "max_logit_diff": 6.258487701416016e-07,
+    "passed": true
+  },
+  "kv_speedup_bench": {
+    "n_steps": 64,
+    "no_cache_ms": 486.4,
+    "kv_cache_ms": 228.19,
+    "speedup_ratio": 2.132,
+    "kv_tok_per_sec": 280.5,
+    "gpu_reference_ms": {
+      "no_cache_ms": 1833.45,
+      "kv_cache_ms": 1665.77
+    },
+    "bench_device": "cpu_compute_bound"
+  },
+  "edge_checks": {
+    "utf8_streaming_ok": true,
+    "top_p_keep_first_ok": true
+  },
+  "passed": true
+}
