@@ -1,7 +1,7 @@
 # 第 23 课 · 极简推理运行时：手写 KV-Cache 增量解码与采样控制台
 
 > **所属阶段**：L5 · 系统算账、量化导出与毕业实战部署
-> **课堂学习笔记（Q&A）**：[23_qa.md](../qa/23_qa.md)（本课提问与大白话答疑沉淀）
+> **课堂学习笔记（Q&A）**：[23_qa.md](../qa/23_qa.md)（含「多轮续写 `3×7` 矩形因果掩码图解」「为何采样顺序必须 `Temperature → Top-K → Top-P` 不能反过来」手算）
 > **学完你能带走**：① 用「写 100 字做 `5,050` 次 vs `100` 次投影」的小学算账看透 **KV-Cache 增量加速**，以及 **Prefill（首字延迟）vs Decode（吐字速度）** 的本质差别；② 逐项手算 **Temperature / Top-K / Top-P（右移保老大）** 与 **中文 3 字节 UTF-8 防乱码**；③ 跑通纯函数 `l5_kv_runtime.py`，拿下 **32 步贪心逐字一致（`max_logit_diff = 6.26e-7`）** 与实测 **`2.132×`** 加速！
 
 ---
@@ -57,7 +57,7 @@ flowchart LR
   2. 把新 `k, v` 拼到历史末尾 `cat([k_past, k_new], dim=2)` → `[1, H, 17, Dh]`；
   3. 算 `q_new @ k_all^T`（大小仅 `[1, H, 1, 17]`）→ 写完 100 字总共只需 **`100` 次**投影（少干 **`50 倍`**重复活！）！
 
-### 2. 手算采样三件套（`Temperature → Top-K → Top-P`）：数字怎么一步步变？
+### 2. 手算采样三件套（`Temperature → Top-K → Top-P`）：数字怎么一步步变？（顺序不可颠倒，反例见 [23_qa.md](../qa/23_qa.md)）
 
 假设当前只剩 4 个候选词，模型打出的原始 Logits 是 **`[猫=4.0, 狗=3.0, 鱼=1.0, 砖头=0.0]`**：
 
@@ -204,7 +204,7 @@ def verify_kv_cache_parity(full_logits_fn, cached_step_fn, prompt_ids, n_steps=3
 |---|---|---|
 | Decode 时忘传 `pos_offset`（始终填 `0`） | 第 1 个字正常，从第 2 个字开始胡言乱语 | 必须取 `pos_offset = past_kv[0].shape[2]` 传入 RoPE |
 | Top-P 未做右移保护第 1 候选 | 模型很笃定时全词表被砍成 `-inf`，`multinomial` 报 NaN | 必须写 `remove[1:] = remove[:-1].clone(); remove[0] = False` |
-| 多轮对话继续 Prefill 用了正方形下三角掩码 | 第 2 轮提问时模型把历史轮次或未来词遮歪 | 用通用矩形掩码 `k_pos > q_pos`（`q_pos` 从 `pos_offset` 起算） |
+| 多轮对话继续 Prefill 用了正方形下三角掩码 | 第 2 轮提问时模型把历史轮次或未来词遮歪 | 用通用矩形掩码 `k_pos > q_pos`（`3×7` 格子图解见 [23_qa.md](../qa/23_qa.md)） |
 | 终端直接 `.decode("utf-8", errors="replace")` | 中文回答隔三差五冒出 `` 替换符 | 用 `flush_utf8_stream` 暂存尾部未闭合的 1~3 字节 |
 | 生成长度超过 `max_seq_len` 未截断 | `cos_tab[pos_offset:]` 切片越界直接崩程序 | 循环前硬检查 `pos_offset + t_new <= max_seq_len` |
 
