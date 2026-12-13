@@ -20,7 +20,9 @@
 │   ├── 01_L0_*.md ... 06_L5_*.md      # 6 份训练阶段总览课件
 │   ├── 07_L6_orlm_inference_engine.md # L6 工业级推理框架篇：对接 ORLM (Zig + CUDA)
 │   ├── lessons/01_*.md ... 24_*.md    # 24 份逐课深度精讲文档（顶部均引用对应 Q&A）
-│   └── qa/01_qa.md ... 24_qa.md       # 每堂课独立的课堂学习答疑笔记子目录（见 docs/qa/README.md）
+│   └── qa/                            # 独立 Q&A 笔记与黑话去魅词典
+│       ├── 00_jargon_glossary.md      # L1 -> L6 ORLM 全课程黑话大白话词典（新手必看）
+│       └── 01_qa.md ... 24_qa.md      # 每堂课独立的课堂答疑笔记（见 docs/qa/README.md）
 ├── zero2hero/                         # 24 个零黑盒纯函数可运行模块（0 class）
 │   ├── l0_env_check.py ... l0_lr_adamw.py
 │   ├── l1_tokenizer.py ... l1_crash_lab1.py
