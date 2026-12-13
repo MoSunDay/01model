@@ -16,7 +16,7 @@
 | 09 | [09_qa.md](09_qa.md) | [09_eval_first_harness.md](../lessons/09_eval_first_harness.md) | 待学习沉淀 |
 | 10 | [10_qa.md](10_qa.md) | [10_data_pipeline_and_packing.md](../lessons/10_data_pipeline_and_packing.md) | 待学习沉淀 |
 | 11 | [11_qa.md](11_qa.md) | [11_pretraining_loop.md](../lessons/11_pretraining_loop.md) | 已沉淀 3 问 |
-| 12 | [12_qa.md](12_qa.md) | [12_scaling_laws_ablation.md](../lessons/12_scaling_laws_ablation.md) | 待学习沉淀 |
+| 12 | [12_qa.md](12_qa.md) | [12_scaling_laws_ablation.md](../lessons/12_scaling_laws_ablation.md) | 已沉淀 1 问 |
 | 13 | [13_qa.md](13_qa.md) | [13_sft_loss_masking.md](../lessons/13_sft_loss_masking.md) | 待学习沉淀 |
 | 14 | [14_qa.md](14_qa.md) | [14_sft_and_hallucination_lab.md](../lessons/14_sft_and_hallucination_lab.md) | 待学习沉淀 |
 | 15 | [15_qa.md](15_qa.md) | [15_lora_from_scratch.md](../lessons/15_lora_from_scratch.md) | 待学习沉淀 |
