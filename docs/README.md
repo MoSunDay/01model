@@ -66,7 +66,7 @@ flowchart LR
 | 04 | [04_L3_sft_lora_and_tools.md](04_L3_sft_lora_and_tools.md) | `#13 – #16` | `-100` Loss Masking 管线、SFT/LoRA 指令模型、100% 合法约束工具链 | **幻觉警示**：硬灌未知事实导致自信编造 |
 | 05 | [05_L4_rl_alignment_and_counterfactual.md](05_L4_rl_alignment_and_counterfactual.md) | `#17 – #20` | DPO 偏好模型、GRPO/RLVR 自探索推理模型、双门禁筛选器与反事实基准 | **Reward Hacking**：撤 KL 刷分崩坏 + 戳破纯 SFT 捷径 |
 | 06 | [06_L5_systems_quant_and_deployment.md](06_L5_systems_quant_and_deployment.md) | `#21 – #24` | 显存账本工具、`safetensors` + 混合精度量化包、KV-Cache 流式终端与毕业闭环 | 1 字节篡改拦截 + KV-Cache 逐 Token 误差校验 |
-| 07 | [07_L6_orlm_inference_engine.md](07_L6_orlm_inference_engine.md) | 推理框架篇 | 训练产物交接至 **ORLM（Zig + CUDA）**：PagedAttention / FP8 GEMV / CUDA Graph / Adaptive MTP / Continuous Batching | `orlm verify` 逐 Token 对拍 + `orlm_patrol.py` 12 门禁压测 |
+| 07 | [07_L6_orlm_inference_engine.md](07_L6_orlm_inference_engine.md) | 推理框架篇 | 训练产物交接至 **[`ORLM`](https://github.com/MoSunDay/orlm)（Zig + CUDA）**：PagedAttention / FP8 GEMV / CUDA Graph / Adaptive MTP / Continuous Batching 及 [`DynaReason v2`](https://github.com/MoSunDay/dynareason) 动态权重热重载 | `orlm verify` 逐 Token 对拍 + `orlm_patrol.py` 12 门禁压测 |
 
 ---
 
@@ -109,6 +109,6 @@ flowchart LR
 2. **零黑盒纯函数式实现**：全部示例代码禁用深层 OOP 继承与隐藏内部状态（**0 `class`**，参数一律用显式 `dict[str, Tensor]`，每份源码文件 `<= 400` 行），让小白肉眼看清每个矩阵乘法的形状与每一路梯度的去向。
 3. **张量形状显式注释规范**：全课程统一符号约定——`B`（Batch Size）、`T`（序列长度）、`V`（词表大小）、`D`（隐藏维度 `d_model`）、`H`（注意力头数）、`Dh`（单头维度 `D // H`）、`F`（FFN 中间维度 `d_ff`）。
 4. **先证伪，再放大**：每一课先在小样本/小模型（CPU 秒级或单卡分钟级）跑通数值校验与故障注入，确认逻辑无误后再放大步数与规模。
-5. **与高阶开源项目衔接**：
-   - 学完 **L3/L4** 理解“静态权重硬背易变规则必踩坑”后，可进阶阅读 **DynaReason**（冻结小推理底座 + 外挂知识库编译 `.dkw` 动态权重）；
-   - 学完 **L4/L5** 理解 RLVR 与 KV-Cache 后，可进阶 **XianArena**（复杂多智能体博弈）与 **ORLM**（V100 原生 Zig+CUDA 生产推理引擎）。
+5. **与高阶开源项目衔接（`01model → ORLM → DynaReason v2`）**：
+   - 学完 **L3/L4** 理解“静态权重硬背易变规则必踩坑”后，可进阶阅读 **[`MoSunDay/dynareason`](https://github.com/MoSunDay/dynareason)**（DynaReason v2：冻结 `< 1B` 推理底座 + Hybrid Ontology-MoE 单次前向编译 `.dkw`/`.dkwp v2` 动态权重 + ORLM `nginx reload` 零中断热重载）；
+   - 学完 **L4/L5** 理解 RLVR 与 KV-Cache 后，可进阶 **[`MoSunDay/orlm`](https://github.com/MoSunDay/orlm)**（`sm_70`/`sm_75` 原生 Zig+CUDA 生产推理引擎）与 `XianArena`（复杂多智能体博弈）。

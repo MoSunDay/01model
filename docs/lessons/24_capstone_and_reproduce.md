@@ -159,10 +159,12 @@ python3 -m zero2hero.l5_capstone_gate --reports-dir out --out out/l5_24_capstone
 
 ## 五、毕业之后去哪儿？四条实战进阶路线
 
-1. **底层原生高性能推理引擎（`ORLM`）**：立刻衔接阅读下一篇 [第七课（L6）· 训练交接给 ORLM 生产推理框架](../07_L6_orlm_inference_engine.md)——亲眼看你手写的 300 行 Python KV-Cache 与 `safetensors`，如何进化成 **Zig + CUDA 生产框架**（PagedAttention、FP8 Block-128 GEMV、CUDA Graph 砍 99.1% 发射、Adaptive MTP 跑到 `237 tok/s`）；
-2. **动态外挂知识推理（`DynaReason`）**：从“把知识硬背进静态权重”升级为“冻结通用底座 + 外部规则毫秒级动态编译”，根治高频变更业务规则的遗忘与幻觉；
+1. **底层原生高性能推理引擎（[`ORLM`](https://github.com/MoSunDay/orlm)）**：立刻衔接阅读下一篇 [第七课（L6）· 训练交接给 ORLM 生产推理框架](../07_L6_orlm_inference_engine.md)——亲眼看你手写的 300 行 Python KV-Cache 与 `safetensors`，如何在 [`MoSunDay/orlm`](https://github.com/MoSunDay/orlm) 中进化成 **Zig + CUDA（`sm_70`/`sm_75`）生产框架**（PagedAttention、FP8 Block-128 GEMV、CUDA Graph 砍 99.1% 发射、Adaptive MTP 跑到 `237 tok/s`，并原生支持多模态 ViT 与外挂动态专家热重载）；
+2. **动态外挂知识推理（[`DynaReason v2`](https://github.com/MoSunDay/dynareason)）**：直接承接第 14 课（硬灌知识诱发幻觉）与第 20 课（成对反事实翻转与零漂移），将“把知识硬背进静态权重”升级为 **冻结 `< 1B` 推理底座 + Hybrid Ontology-MoE 动态专家（`.dkw`/`.dkwp v2` 单次前向零梯度编译 `optimizer_steps == 0`）+ ORLM `nginx reload` 式亚毫秒零中断热重载与 `O(1)` 回滚**（详见 [v2 架构设计](https://github.com/MoSunDay/dynareason/blob/main/docs/v2/ARCHITECTURE_V2.md) 与 [SHA-256 实测基准账本](https://github.com/MoSunDay/dynareason/blob/main/docs/v2/BENCHMARKS_V2.md)）；
 3. **多智能体博弈与自博弈强化学习（`XianArena`）**：把 L4 的可验证 RLVR 与反事实检验升级到多步不完全信息对抗场景；
 4. **多机 GPU 集群调度与可观测平台（`k3as`）**：把单卡可复现闭环扩展到分布式集群弹性训练、断点自动恢复与全链路指标监控。
+
+> **三仓实战进阶闭环**：[`01model`](https://github.com/MoSunDay/01model)（L0–L5 零黑盒训练底座与门禁方法论） → [`ORLM`](https://github.com/MoSunDay/orlm)（L6 Zig + CUDA 高性能推理与热重载底座） → [`DynaReason`](https://github.com/MoSunDay/dynareason)（冻结 `< 1B` 底座 + Ontology-MoE 动态外挂权重体系）。
 
 ---
 

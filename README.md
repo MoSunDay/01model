@@ -67,7 +67,7 @@ PYTHONPATH=. python3 -m zero2hero.l5_kv_runtime --seed 42
 | **L3** | `#13 – #16` | [04_L3_sft_lora_and_tools.md](docs/04_L3_sft_lora_and_tools.md) | `l3_*.py` / [test_l3.py](tests/test_l3.py) | `-100` Masking 提效、幻觉 vs 拒答对照、LoRA 无损合并、FSM 100% 合法 |
 | **L4** | `#17 – #20` | [05_L4_rl_alignment_and_counterfactual.md](docs/05_L4_rl_alignment_and_counterfactual.md) | `l4_*.py` / [test_l4.py](tests/test_l4.py) | DPO `+15%+`、GRPO 未见 `Pass@1 +10%+`、Reward Hacking 双门禁、CF 翻转 `+20%+` |
 | **L5** | `#21 – #24` | [06_L5_systems_quant_and_deployment.md](docs/06_L5_systems_quant_and_deployment.md) | `l5_*.py` / [test_l5.py](tests/test_l5.py) | Checkpointing 实测省显存、1 字节篡改拒载、KV-Cache `< 1e-4`、11 门禁全绿 |
-| **L6 (ORLM)** | 生产推理 | [07_L6_orlm_inference_engine.md](docs/07_L6_orlm_inference_engine.md) | `ORLM` (`Zig + CUDA`) | PagedAttention / FP8 GEMV / CUDA Graph (-99.1%) / Adaptive MTP / Continuous Batching / 三级 `cache_salt` |
+| **L6 (ORLM)** | 生产推理 | [07_L6_orlm_inference_engine.md](docs/07_L6_orlm_inference_engine.md) | [`MoSunDay/orlm`](https://github.com/MoSunDay/orlm) (`Zig + CUDA`) | PagedAttention / FP8 GEMV / CUDA Graph (-99.1%) / Adaptive MTP / Continuous Batching / 三级 `cache_salt` |
 
 ---
 
@@ -90,3 +90,11 @@ PYTHONPATH=. python3 -m zero2hero.l5_kv_runtime --seed 42
 | KV-Cache 解码加速比 | `2.132×` | `>= 2.0×` | PASS |
 
 完整 24 课逐节导航与 Mermaid 全景图请直达：[docs/README.md](docs/README.md)。
+
+---
+
+## 五、毕业进阶生态（`01model → ORLM → DynaReason v2`）
+
+完成本仓库 24 课训练与 11 门禁毕业实战后，可按以下两座同源开源仓库无缝进阶到生产推理与动态知识体系（三仓统一遵循纯函数 / 0 `class` / 文件控行与硬门禁实测工程规范）：
+- **[`MoSunDay/orlm`](https://github.com/MoSunDay/orlm)**（L6 生产推理框架）：纯 Zig 0.14 + CUDA（`sm_70`/`sm_75`）推理引擎，承接第 22–23 课的 `safetensors` 与 KV-Cache，提供 FP8 融合算子、PagedAttention、CUDA Graph、Adaptive MTP、三级 `cache_salt` 与多模态 ViT；
+- **[`MoSunDay/dynareason`](https://github.com/MoSunDay/dynareason)**（DynaReason v2 动态外挂权重体系）：承接第 14 课幻觉实验与第 20 课反事实对齐，采用「冻结 `< 1B` 推理底座 + Hybrid Ontology-MoE 动态专家（`.dkw`/`.dkwp v2`，`optimizer_steps == 0`）+ ORLM `nginx reload` 零中断热重载与 `O(1)` 回滚」，详见 [毕业第 24 课第五节](docs/lessons/24_capstone_and_reproduce.md)。

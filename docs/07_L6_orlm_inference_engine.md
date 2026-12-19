@@ -1,6 +1,6 @@
 # 第七课（L6 工业级推理篇）· 训练交接给 ORLM：从 Python 原型到 Zig + CUDA 生产推理框架
 
-> **本课定位**：`LLM-Zero2Hero（01model）` 与 **`ORLM`（Pure Zig 0.14 + Volta `sm_70` CUDA 推理框架）** 的联合实战桥梁课。
+> **本课定位**：`LLM-Zero2Hero（01model）` 与 **[`ORLM`](https://github.com/MoSunDay/orlm)（Pure Zig 0.14 + Volta `sm_70` / Turing `sm_75` CUDA 推理框架）** 的联合实战桥梁课；同时作为 **[`DynaReason v2`](https://github.com/MoSunDay/dynareason)**（冻结底座 + Ontology-MoE 动态外挂权重热重载）的原生推理引擎。
 > **课堂学习笔记（Q&A）**：[25_l6_orlm_qa.md](qa/25_l6_orlm_qa.md)（含「2 词手算证明投机解码 `temp > 0` 100% 无损」「`< 200 ms` 三级 `cache_salt` 与锁页内存 PCIe DMA 原理」）
 > **学完你能彻底贯通**：① 用「搬 3 GB 货花 `3.3 ms`、算 1 个字只花 `0.048 ms`」的物理算账，彻底明白为什么生产上线不能用 Python `for` 循环跑推理；② 手算透 **FP8 融合算子、PagedAttention（16 字/页）、CUDA Graph（797→6 次发射）、Adaptive MTP 投机解码（`237 tok/s`）与 Continuous Batching（4 人拼车共享 1 份带宽）** 五大硬核加速术；③ 拿到训练侧交接给 `ORLM` 的 4 件套验收清单与完整构建、压测命令。
 
@@ -103,7 +103,13 @@ Tesla V100 有两项硬件上限：显存搬运带宽 **`900 GB/s`**，FP16 矩�
 | **7. 采样管线** | `l5_kv_runtime.py`（`Temp → Top-K → Top-P`） | `src/sampling/sampler.zig`（含 `min_p` + 无损投机拒绝采样） | 零 Python 循环，贪心/采样全无损 |
 | **8. 前缀缓存** | 单次终端 UTF-8 流式打印 | `src/cache/salt/`（`VRAM ↔ RAM ↔ NVMe` 三级）+ `http.zig` | 多轮命中 **99.65%**（Prefill **13.7× 提速**） |
 
-> **极佳的工程延续性**：`ORLM` 与 `01model` 遵循同一套「纯数据结构 + 自由函数、0 `class`、文件控行」哲学，读完本课程 24 课后可直接无障碍阅读 `ORLM` 源码！
+> **极佳的工程延续性**：[`ORLM`](https://github.com/MoSunDay/orlm)、[`DynaReason`](https://github.com/MoSunDay/dynareason) 与 `01model` 遵循同一套「纯数据结构 + 自由函数、0 `class`、文件控行」哲学，读完本课程 24 课后可直接无障碍阅读 [`MoSunDay/orlm`](https://github.com/MoSunDay/orlm) 与 [`MoSunDay/dynareason`](https://github.com/MoSunDay/dynareason) 源码！
+
+### 延伸实战：`01model → ORLM → DynaReason v2` 动态权重热重载衔接
+
+当业务规则或本体图谱（Ontology）高频变更时，可直接沿用本课的 `ORLM` 原生引擎挂载 [`DynaReason v2`](https://github.com/MoSunDay/dynareason) 编译产出的 `.dkw` / `.dkwp v2` 动态专家包（冻结 Tier-0 底座 `optimizer_steps == 0`）：
+- 启动参数叠加 `--dynareason-hooks`、`--dynareason-dkw` 与 `--dynareason-abstain 0.75`；
+- 线上通过 `/v1/dynareason/validate`（`nginx -t` 预检）→ `/v1/dynareason/reload`（CoW 增量分片上传 + 亚毫秒原子切换 + 在途排空）→ `/v1/dynareason/rollback`（16 代历史环 `O(1)` 瞬时回滚），实现无需重训、无需重启的丝滑知识热更新。
 
 ---
 
